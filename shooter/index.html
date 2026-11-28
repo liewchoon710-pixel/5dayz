@@ -2446,7 +2446,7 @@ function mutantAI(z,tg,td,dt){const p=z.c.wrap.position;const c=z.c;c.zst=z.st;
  if(z.cd2<=0){const L=Math.min(Math.max(td-2.2,2),c.rage?11:8);const a0=z.face+rand(-.35,.35);const t=.7;z.wind=.22;z.wk=14;z.fire=()=>{z.hopv={vx:Math.sin(a0)*L/t,vz:Math.cos(a0)*L/t,vy:.5*18*t}};return true}
  z.st=0;return true}
 // ---------- 受伤 / 击杀 ----------
-function hurtP(d,from,attacker,hd,w){if(P.dead||P.safe||P.prot>0||G.state!=='play')return;if(P.zp)d*=VZ.zRes;d*=mods().dr;if(P.dn){P.dnT-=d*.15;P.hurtT=1;P.shake=.2;if(P.dnT<=0)bleedOut();hud();return}if(P.ar>0){const a=Math.min(P.ar,d*.6);P.ar-=a;d-=a}P.hp-=d;P.hurtT=1;P.regenT=5;P.shake=.25;sHurt();{const t=performance.now();if(t-(G.hurtS||0)>450){G.hurtS=t;sfx('impact_monster_charge_collision',clamp(.25+d/60,.25,.6),0,rand(.95,1.15))}}
+function hurtP(d,from,attacker,hd,w){if(P.dead||P.safe||P.prot>0||G.state!=='play')return;if(P.zp){d*=VZ.zRes;zKnock(P.pos,from,d,1)}d*=mods().dr;if(P.dn){P.dnT-=d*.15;P.hurtT=1;P.shake=.2;if(P.dnT<=0)bleedOut();hud();return}if(P.ar>0){const a=Math.min(P.ar,d*.6);P.ar-=a;d-=a}P.hp-=d;P.hurtT=1;P.regenT=5;P.shake=.25;sHurt();{const t=performance.now();if(t-(G.hurtS||0)>450){G.hurtS=t;sfx('impact_monster_charge_collision',clamp(.25+d/60,.25,.6),0,rand(.95,1.15))}}
  if(from){const a=Math.atan2(from.x-P.pos.x,from.z-P.pos.z);let rel=wrapA(a-(P.yaw+Math.PI));
   const id=Math.abs(rel)<Math.PI/4?'dF':Math.abs(rel)>3*Math.PI/4?'dB':rel>0?'dL':'dR';const e=$(id);e.style.opacity=1;clearTimeout(e._t);e._t=setTimeout(()=>e.style.opacity=0,350)}
  if(P.hp<=0&&G.mode==='z'){if(P.mg)dismount();P.grab=P.pin=P.climb=null;goDown(attacker);hud();return}
@@ -2478,7 +2478,7 @@ function ffaSpawn(){const bx=(MAP.bx||40)-5,bz=(MAP.bz||40)-5,q=new T.Vector3();
  for(let k=0;k<40;k++){const x=rand(-bx,bx),z=rand(-bz,bz);q.set(x,0,z);pushOut(q,.6,'p',0);if(Math.hypot(q.x-x,q.z-z)>.01)continue;let d=1e9;for(const o of others)if(o)d=Math.min(d,Math.hypot(o.x-x,o.z-z));if(d>bd){bd=d;best=[x,z]}}
  if(best)return best;const q2=MAP.pv?MAP.pv(Math.random()<.5?0:1):[0,0];return q2}
 function respawnBot(B){const s=B.team===0?1:-1;if(G.ffa){const q=ffaSpawn();B.pos.set(q[0],0,q[1]);B.yaw=rand(0,6.28)}else if(MAP.pv){const q=MAP.pv(B.team);B.pos.set(q[0],0,q[1])}else B.pos.set(s*rand(BAR-6.5,BAR-2.5),0,rand(-8,8));B.yaw=s>0?Math.PI/2:-Math.PI/2;B.hp=100;B.prot=2;setDead(B,false);B.ai.tgt=null;B.ai.goal=null}
-function hurtBot(B,d,k,hd,w){if(B.dead||B.prot>0)return;if(B.zp)d*=VZ.zRes;B.hp-=d;B.c.flash=.08;if(B.ai)B.ai.scan=0;
+function hurtBot(B,d,k,hd,w){if(B.dead||B.prot>0)return;if(B.zp){d*=VZ.zRes;const ka=actors().find(a=>a.id===k);zKnock(B.pos,ka?ka.pos:null,d,0,B)}B.hp-=d;B.c.flash=.08;if(B.ai)B.ai.scan=0;
  if(B.hp<=0){B.hp=0;setDead(B,true);B.respT=B.zp?VZ.zResp:5;emitKill({k,v:B.id,hd:hd?1:0,w:w|0})}}
 function chestOf(a,out){if(a.c&&a.c.custom)return a.c.core.getWorldPosition(out);const h=a.c&&boneW(a.c,'mixamorigspine2',out);if(h)return out;return out.set(a.pos.x,1.25,a.pos.z)}
 function canSee(from,a){const e=v1.set(from.x,1.5,from.z);const t=chestOf(a,new T.Vector3());const d=t.clone().sub(e);const L=d.length();d.divideScalar(L);return wallT(e,d,L)>=L-.4}
@@ -2832,7 +2832,7 @@ function update(dt){if(G.introT>0)G.introT-=dt;if(P.wake>0){wakeFrame(dt);P.whF=
  const ml=Math.hypot(mx,mz);if(ml>1){mx/=ml;mz/=ml}
  const held=P.stun>0||P.grab||P.pin||P.climb;if(held||P.mg){mx=0;mz=0}
  const hvy=G.ws&&WP[G.cur].heavy&&!P.mg;const sprint=inp&&!hvy&&!held&&!P.dn&&!P.cr&&!P.mg&&!P.aimOn&&!IN.fire&&mz>.3&&(k.ShiftLeft||k.ShiftRight||(TOUCH&&ml>.92));
- const spd=(P.dead?0:P.dn?.7:sprint?6.6:(P.aimOn?2.6:4.3)*(P.cr?.5:1))*(P.dn?1:mods().spd)*(hvy?.6:1)*(P.wake>0||P.safe?0:1)*carrySpd()*(P.zp?VZ.zSpd:1)*(WATER.rects.length&&P.pos.y<.3&&inWater(P.pos.x,P.pos.z)?.72:1);
+ const spd=(P.dead?0:P.dn?.7:sprint?6.6:(P.aimOn?2.6:4.3)*(P.cr?.5:1))*(P.dn?1:mods().spd)*(hvy?.6:1)*(P.wake>0||P.safe?0:1)*carrySpd()*(P.zp?VZ.zSpd*(P.kbSlow>0?.45:1):1)*(WATER.rects.length&&P.pos.y<.3&&inWater(P.pos.x,P.pos.z)?.72:1);
  const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),rx=Math.cos(P.yaw),rz=-Math.sin(P.yaw);
  const tvx=(fx*mz+rx*mx)*spd,tvz=(fz*mz+rz*mx)*spd;const ac=Math.min(1,dt*12);P.vel.x+=(tvx-P.vel.x)*ac;P.vel.z+=(tvz-P.vel.z)*ac;
  if(P.stun>0)P.stun-=dt;
@@ -3728,7 +3728,7 @@ function heliModel(){if(PROPS.eb_heli)try{return heliGLB()}catch(e){console.warn
 
 // ================= 机器 vs 丧尸（阵营对抗） =================
 // 平衡：机器 100 血 + 枪；丧尸受到伤害 ×0.42（≈ 240 血）、移速 ×1.2、利爪 38 伤害 / 0.7 秒（3 下打倒机器）、只能近战；双方都无限复活
-const VZ={leapCd:6,leapSpd:11,leapR:2.4,leapDmg:45,smell:45,zRes:.36,zSpd:1.25,claw:38,clawCd:.7,clawR:2.4,zResp:4,time:480,radHP:3500,clawRad:90,hordeCap:7,hordeIv:5};
+const VZ={leapCd:6,leapSpd:11,leapR:2.4,leapDmg:28,smell:45,zRes:.3,zSpd:1.3,claw:20,clawCd:.65,clawR:2.4,zResp:3,time:480,radHP:2600,clawRad:90,hordeCap:10,hordeIv:4};
 function zPlayerChar(id){const L=[...ZT.walker.m,...ZT.runner.m].filter(x=>MODELS[x]);let h=0;for(const ch of String(id))h=(h*31+ch.charCodeAt(0))|0;const m=L[Math.abs(h)%L.length];const c=makeChar(m,'z_',1.82,.9);c.zp=1;return c}
 function vzInit(){if(G.vzR&&G.vzR.g)scene.remove(G.vzR.g);let sd=((G.cfg.seed|0)%2147483646)+7;const r0=Math.random;Math.random=()=>(sd=(sd*16807)%2147483647)/2147483647;let x=0,z=0;try{for(let i=0;i<12;i++){const q=MAP.pv?MAP.pv(0):[BAR-4,rand(-6,6)];x+=q[0];z+=q[1]}}finally{Math.random=r0}x/=12;z/=12;
  const p=new T.Vector3(x,0,z);const q=p.clone();pushOut(q,1.2,'p');const y=groundH(q,1,30);const g=stModel(4,0);g.position.set(q.x,y,q.z);scene.add(g);MAPOBJ.push(g);addCol(q.x-.7,q.z-.5,q.x+.7,q.z+.5,y+1.4,{y0:y});
@@ -3741,11 +3741,12 @@ function zClaw(){if(P.dead||P.dn||(P.clawT||0)>0)return;P.clawT=VZ.clawCd;playOn
   const R0=G.vzR;if(R0&&Math.hypot(R0.x-o.x,R0.z-o.z)<2.8){vzRadHit(VZ.clawRad);any=true}
   if(any){hitMark&&hitMark(false);P.shake=Math.max(P.shake,.12)}},230)}
 
+function zKnock(pos,from,d,me,B){if(!from||!isFinite(from.x))return;const dx=pos.x-from.x,dz=pos.z-from.z,l=Math.hypot(dx,dz)||1;const k=Math.min(.55,.06+d*.035);pos.x+=dx/l*k;pos.z+=dz/l*k;pushOut(pos,.4,'p');if(me){P.leap=0;P.kbSlow=.35}else if(B&&B.ai){B.ai.leapT=0;B.ai.kbT=.3}}
 function zLeap(){P.leapCd=VZ.leapCd;P.vy=5.2;P.air=true;P.leap=1;P.leapDir=[-Math.sin(P.yaw),-Math.cos(P.yaw)];playOnce(P.c,P.c.act.jumpatk?'jumpatk':'jump',1.4);noise(260,.25,.3,'lowpass');popTxt(LANG==='en'?'Pounce!':'扑击！')}
 function zLeapLand(){P.leap=0;const o=P.pos;let any=false;for(const a of actors()){if(a.dead||a.me||a.team===P.team)continue;if(Math.hypot(a.pos.x-o.x,a.pos.z-o.z)>VZ.leapR)continue;any=true;if(a.bot&&isHost())hurtBot(a,VZ.leapDmg,NET.me,0,98);else{a.c.flash=.08;queueHit(a.id,VZ.leapDmg,0,98)}}
  emit(v3.set(o.x,P.y+.2,o.z),14,[.4,.35,.3],4,1);P.shake=Math.max(P.shake,any?.3:.15);if(any&&hitMark)hitMark(false)}
 let SCENT_TEX=null;function scentTex(){if(SCENT_TEX)return SCENT_TEX;const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,2,32,32,30);gr.addColorStop(0,'rgba(255,80,60,1)');gr.addColorStop(.4,'rgba(255,40,30,.55)');gr.addColorStop(1,'rgba(255,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return SCENT_TEX=new T.CanvasTexture(c)}
-function vzFrame(dt){if(!G.vz||G.state!=='play')return;if(P.clawT>0)P.clawT-=dt;if(P.leapCd>0)P.leapCd-=dt;
+function vzFrame(dt){if(!G.vz||G.state!=='play')return;if(P.clawT>0)P.clawT-=dt;if(P.kbSlow>0)P.kbSlow-=dt;if(P.leapCd>0)P.leapCd-=dt;
  if(P.zp){P.guns.forEach(g=>{if(g)g.visible=false});if(P.leap){if(P.air){const k=VZ.leapSpd*dt;P.pos.x+=P.leapDir[0]*k;P.pos.z+=P.leapDir[1]*k;pushOut(P.pos,.3,'p')}else zLeapLand()}}
  // 嗅觉：丧尸玩家隔着墙也能闻到机器的位置
  const t=performance.now()/1000;for(const a of actors()){if(a.me||!a.c)continue;const H=a;const on=P.zp&&!H.dead&&H.team===0&&Math.hypot(H.pos.x-P.pos.x,H.pos.z-P.pos.z)<VZ.smell;
@@ -3754,7 +3755,7 @@ function vzFrame(dt){if(!G.vz||G.state!=='play')return;if(P.clawT>0)P.clawT-=dt;
 function zBot(B,dt){const ai=B.ai;if(B.prot>0)B.prot-=dt;ai.scan-=dt;
  if(ai.scan<=0){ai.scan=.4;let best=null,bd=1e9;for(const a of actors()){if(a.dead||a.team===1)continue;const d=Math.hypot(a.pos.x-B.pos.x,a.pos.z-B.pos.z);if(d<bd){bd=d;best=a}}const R0=G.vzR;
   if(ai.raid==null)ai.raid=Math.random()<.45;if(R0){const dr=Math.hypot(R0.x-B.pos.x,R0.z-B.pos.z);if(dr<bd*1.3||!best||(ai.raid&&bd>8))best={id:'rad',pos:new T.Vector3(R0.x,0,R0.z),rad:1}}ai.tgt=best}
- const t=ai.tgt;if(t&&!t.rad&&(t.me?P.dead:t.dead))ai.tgt=null;let mx=0,mz=0,spd=3.9*VZ.zSpd;ai.leapCd=(ai.leapCd==null?rand(2,6):ai.leapCd)-dt;if(ai.leapT>0){ai.leapT-=dt;spd=VZ.leapSpd;if(ai.leapT<=0&&t&&!t.rad){const tp=t.me?P.pos:t.pos;if(Math.hypot(tp.x-B.pos.x,tp.z-B.pos.z)<VZ.leapR){if(t.me)hurtP(VZ.leapDmg*DIFF[Math.min(2,diffI)].dmg,B.pos,B.id,0,98);else if(t.bot)hurtBot(t,VZ.leapDmg,B.id,0,98);else NET.H.bh.push([t.id,VZ.leapDmg,0,B.id,98])}}}
+ const t=ai.tgt;if(t&&!t.rad&&(t.me?P.dead:t.dead))ai.tgt=null;let mx=0,mz=0,spd=3.9*VZ.zSpd*(ai.kbT>0?(ai.kbT-=dt,.4):1);ai.leapCd=(ai.leapCd==null?rand(2,6):ai.leapCd)-dt;if(ai.leapT>0){ai.leapT-=dt;spd=VZ.leapSpd;if(ai.leapT<=0&&t&&!t.rad){const tp=t.me?P.pos:t.pos;if(Math.hypot(tp.x-B.pos.x,tp.z-B.pos.z)<VZ.leapR){if(t.me)hurtP(VZ.leapDmg*DIFF[Math.min(2,diffI)].dmg,B.pos,B.id,0,98);else if(t.bot)hurtBot(t,VZ.leapDmg,B.id,0,98);else NET.H.bh.push([t.id,VZ.leapDmg,0,B.id,98])}}}
  if(ai.tgt){const tp=t.me?P.pos:t.pos;const dx=tp.x-B.pos.x,dz=tp.z-B.pos.z,d=Math.hypot(dx,dz)||1;B.yaw+=wrapA(Math.atan2(-dx,-dz)-B.yaw)*Math.min(1,dt*8);
   const reach=t.rad?2.4:1.9;if(d>reach*.85){mx=dx/d;mz=dz/d}ai.fireCd-=dt;if(!t.rad&&d>3.5&&d<8&&ai.leapCd<=0&&!(ai.leapT>0)){ai.leapT=.55;ai.leapCd=rand(6,9);playOnce(B.c,B.c.act.jumpatk?'jumpatk':'jump',1.4)}
   if(d<reach&&ai.fireCd<=0){ai.fireCd=VZ.clawCd*rand(1,1.3);playOnce(B.c,'punch',1.7);const tt=t;setTimeout(()=>{if(B.dead)return;const tp2=tt.me?P.pos:tt.pos;if(Math.hypot(tp2.x-B.pos.x,tp2.z-B.pos.z)>reach+.4)return;
@@ -3773,11 +3774,11 @@ function cyCarrier(){for(const t in G.cy)if(String(G.cy[t])===String(NET.me))ret
 function cyTry(){if(!G.evac||P.dead||P.dn||P.safe)return;const t=cyCarrier();if(t){stSend(['cy','']);return}const dn=nearDowned();if(dn&&!G.cy[dn.id])stSend(['cy',String(dn.id)])}
 function cyReq(q,pid){if(!G.evac)return;const t=q[1];if(!t){for(const k in G.cy)if(String(G.cy[k])===String(pid))pushEv(['$cy',String(pid),'']);return}const H=t===String(NET.me)?{dn:P.dn,dead:P.dead}:HUM[t];if(!H||!H.dn||H.dead||G.cy[t])return;for(const k in G.cy)if(String(G.cy[k])===String(pid))return;pushEv(['$cy',String(pid),t])}
 function cyEv(cid,t){if(t){G.cy[t]=cid}else{for(const k in G.cy)if(String(G.cy[k])===String(cid))delete G.cy[k]}const me=String(NET.me);if(t===me)popTxt(LANG==='en'?nameOf(cid)+' picked you up':nameOf(cid)+' 把你抱起来了');if(String(cid)===me&&t)popTxt(LANG==='en'?'Carrying — get them to the chopper':'抱着队友 —— 带去直升机')}
-function cyPose(c,id,who){if(!G.cy||!G.evac){c.cyD=0;return}const sid=String(id);if(G.cy[sid]!=null){const cid=String(G.cy[sid]);const ca=cid===String(NET.me)?{pos:P.pos,y:P.y,yaw:P.c.wrap.rotation.y}:HUM[cid]?{pos:HUM[cid].pos,y:HUM[cid].c.wrap.position.y,yaw:HUM[cid].c.wrap.rotation.y}:null;
-  if(ca){const fx=Math.sin(ca.yaw),fz=Math.cos(ca.yaw);c.wrap.position.set(ca.pos.x+fx*CYO.f,(ca.y||0)+CYO.y,ca.pos.z+fz*CYO.f);c.wrap.rotation.y=ca.yaw+CYO.r;if(!c.cyD&&c.act.death){c.cyD=1;playOnce(c,'death',4)}}return}
+function cyPose(c,id,who){if(!G.cy||!G.evac){if(c.cyD){c.cyD=0;revive(c)}return}const sid=String(id);if(G.cy[sid]!=null){const cid=String(G.cy[sid]);const ca=cid===String(NET.me)?{pos:P.pos,y:P.y,yaw:P.c.wrap.rotation.y}:HUM[cid]?{pos:HUM[cid].pos,y:HUM[cid].c.wrap.position.y,yaw:HUM[cid].c.wrap.rotation.y}:null;
+  if(ca){const fx=Math.sin(ca.yaw),fz=Math.cos(ca.yaw),rx=Math.cos(ca.yaw),rz=-Math.sin(ca.yaw);c.wrap.position.set(ca.pos.x+fx*CYO.f+rx*CYO.s,(ca.y||0)+CYO.y,ca.pos.z+fz*CYO.f+rz*CYO.s);c.wrap.rotation.y=ca.yaw+CYO.r;if(!c.cyD&&c.act.death){c.cyD=1;playOnce(c,'death',4)}}return}
  if(c.cyD){c.cyD=0;revive(c)}
- for(const t in G.cy)if(String(G.cy[t])===sid){setBase(c,c.act.walk_gun?'idle_gun':'idle',1);return}}
-const CYO={f:.42,y:.95,r:Math.PI/2};
+ for(const t in G.cy)if(String(G.cy[t])===sid){if(c.base==='run_gun'||c.base==='run')setBase(c,'walk',1);else if(c.base==='idle_gun')setBase(c,'idle',1);else if(c.base==='walk_gun')setBase(c,'walk',1);return}}
+const CYO={f:0,s:0,y:.85,r:Math.PI/2};
 function cyFrame(){if(!G.evac)return;if(cyCarrier())P.guns.forEach(g=>{if(g)g.visible=false});for(const t in G.cy){const H=HUM[String(G.cy[t])];if(H)H.guns.forEach(g=>{if(g)g.visible=false})}const me=String(NET.me);const cb=G.cy[me];if(cb!=null&&P.dn){const H=HUM[String(cb)];if(H){P.pos.set(H.pos.x,0,H.pos.z);P.y=H.c.wrap.position.y||P.y}}
  for(const k in G.cy){const H=k===me?P:HUM[k];if(!H||!H.dn||H.dead||(G.ev&&G.ev.b[k]))delete G.cy[k]}
  const b=$('tCarry');if(b){const show=!!(cyCarrier()||(!P.dn&&nearDowned()));b.style.display=show&&TOUCH?'':'none';b.textContent=cyCarrier()?(LANG==='en'?'Drop':'放下'):(LANG==='en'?'Carry':'抱起')}}
