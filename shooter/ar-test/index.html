@@ -7,7 +7,9 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 html,body{margin:0;height:100%;background:#05080c;color:#d8f6ff;font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden}
-canvas{display:block}
+canvas{display:block;position:fixed;inset:0;z-index:1}
+#cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;display:none}
+#recenter{position:absolute;right:12px;top:56px;width:48px;height:48px;font-size:12px;border-radius:8px;pointer-events:auto!important;border:2px solid #2fd8ff;background:rgba(10,60,80,.45);color:#cff8ff;display:none}
 #menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;
  background:radial-gradient(ellipse at 50% 30%,#10283a 0%,#05080c 70%);z-index:20}
 #menu h1{margin:0;font-size:30px;letter-spacing:6px;color:#7ff3ff;text-shadow:0 0 18px #19c8ff}
@@ -52,14 +54,15 @@ canvas{display:block}
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/SkeletonUtils.js"></script>
 </head>
 <body>
+<video id="cam" playsinline muted autoplay></video>
 <div id="menu">
  <h1>人类之后</h1>
  <h2>AFTER HUMANITY · AR 测试</h2>
  <div class="row">尺寸：<button data-s="1" class="on">真人大小</button><button data-s="0.6">小房间</button></div>
- <button class="btn" id="startAR">进入 AR 模式</button>
+ <button class="btn" id="startAR">开始（自动选择 AR / 相机模式）</button>
  <button class="btn alt" id="startPV">无 AR 预览（电脑 / iPhone）</button>
  <div id="msg">正在载入模型…</div>
- <div class="hint">AR 需要 Android 手机 + Chrome，并允许使用相机。<br>开始后对着地板慢慢移动手机，出现圆圈后点一下屏幕，就把那里设为地面。<br>僵尸会从你周围的地板冒出来，转动身体瞄准，按「开火」射击。<br>请在空旷、安全的地方玩，留意家具和楼梯。</div>
+ <div class="hint">支持 ARCore 的手机用真 AR；不支持的（如 Redmi Note 14 系列、iPhone）自动用「相机模式」：相机画面 + 陀螺仪，站在原地转身打。<br>请允许使用相机和动作感应。<br>僵尸会从你周围的地板冒出来，转动身体瞄准，按「开火」射击。<br>请在空旷、安全的地方玩，留意家具和楼梯。</div>
 </div>
 
 <div id="hud">
@@ -74,6 +77,7 @@ canvas{display:block}
  <button id="fire">开火</button>
  <button id="reload">换弹</button>
  <button id="exit">退出</button>
+ <button id="recenter">回正</button>
  <div id="over"><h3>系统离线</h3><div id="overTxt"></div><button class="btn" id="again">重新启动</button></div>
 </div>
 
@@ -230,7 +234,7 @@ $('reload').addEventListener('pointerdown',e=>{e.preventDefault();doReload()});
 $('exit').addEventListener('click',()=>end());
 $('again').addEventListener('click',()=>{reset();if(floorY!==null){alive=true;startWave()}});
 // stop overlay buttons from also firing an XR "select"
-['fire','reload','exit','over'].forEach(id=>$(id).addEventListener('beforexrselect',e=>e.preventDefault()));
+['fire','reload','exit','over','recenter'].forEach(id=>$(id).addEventListener('beforexrselect',e=>e.preventDefault()));
 
 function reset(){zs.forEach(z=>scene.remove(z.root));zs=[];wave=0;kills=0;hp=100;ammo=MAG;reloading=0;toSpawn=0;waveGap=0;$('over').style.display='none';hud()}
 
@@ -238,8 +242,8 @@ function reset(){zs.forEach(z=>scene.remove(z.root));zs=[];wave=0;kills=0;hp=100
 document.querySelectorAll('.row button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.row button').forEach(x=>x.classList.remove('on'));b.classList.add('on');SCALE=+b.dataset.s});
 let noOverlay=false;
 $('startAR').onclick=async()=>{audioInit();
- if(!navigator.xr){$('msg').textContent='这个浏览器没有 WebXR。请用 Chrome 打开（不要在 Facebook / WhatsApp 等 App 内置浏览器里打开）。';return}
  await ready;
+ if(!navigator.xr||!(await navigator.xr.isSessionSupported('immersive-ar').catch(()=>false))){startCam();return}
  const ov={root:$('hud')};
  const tries=[
   {requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay'],domOverlay:ov},
@@ -248,7 +252,7 @@ $('startAR').onclick=async()=>{audioInit();
   {}];
  let err='';session=null;
  for(const o of tries){try{session=await navigator.xr.requestSession('immersive-ar',o);break}catch(e){err=e.message}}
- if(!session){$('msg').innerHTML='无法启动 AR：'+err+'<br>请检查：① 用真正的 Chrome 打开（右上角 ⋮ →「在 Chrome 中打开」）② 已安装 / 更新「Google Play Services for AR」③ 你的手机型号支持 ARCore';return}
+ if(!session){startCam();return}
  mode='ar';renderer.xr.setReferenceSpaceType('local');await renderer.xr.setSession(session);
  refSpace=renderer.xr.getReferenceSpace();
  try{const vs=await session.requestReferenceSpace('viewer');hitSrc=await session.requestHitTestSource({space:vs})}catch(e){hitSrc=null}
@@ -260,6 +264,28 @@ $('startAR').onclick=async()=>{audioInit();
  enterHUD();
  if(!hitSrc){$('place').textContent='此手机不支持地面检测 · 手机放在胸口高度，点一下屏幕开始'}
  if(noOverlay)setTimeout(()=>notice('点住屏幕任何地方 = 开火',3000),300)};
+// ---------- camera mode (camera feed + gyro, any phone) ----------
+let camStream=null,gyroQ=null,gyroOK=false,yawOff=null;
+const _e=new T.Euler(),_q0=new T.Quaternion(),_q1=new T.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5)),_z=new T.Vector3(0,0,1),_qo=new T.Quaternion(),_f=new T.Vector3();
+function onOri(e){if(e.alpha==null)return;const d=Math.PI/180;
+ const orient=((screen.orientation&&screen.orientation.angle)||window.orientation||0)*d;
+ _e.set(e.beta*d,e.alpha*d,-e.gamma*d,'YXZ');const q=new T.Quaternion().setFromEuler(_e);q.multiply(_q1);q.multiply(_q0.setFromAxisAngle(_z,-orient));
+ gyroQ=q;gyroOK=true}
+function recenter(){yawOff=null}
+$('recenter').addEventListener('click',recenter);
+async function startCam(){
+ $('msg').textContent='启动相机模式…';
+ try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function')await DeviceOrientationEvent.requestPermission()}catch(e){}
+ try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false})}
+ catch(e){$('msg').textContent='无法打开相机：'+e.message+'。请在浏览器设置里允许相机，或用「无 AR 预览」。';return}
+ const v=$('cam');v.srcObject=camStream;v.style.display='block';v.play().catch(()=>{});
+ addEventListener('deviceorientation',onOri);
+ mode='cam';yawOff=null;camera.fov=62;camera.updateProjectionMatrix();
+ floorY=0;camera.position.set(0,1.35*SCALE,0);
+ enterHUD();$('place').style.display='none';$('recenter').style.display='block';
+ setTimeout(()=>{if(!gyroOK)notice('没有陀螺仪信号 · 用手指拖动画面转向',3000)},1500);
+ alive=true;play('ai_robot_boot_sequence',.6);notice('相机模式 · 站在原地转身瞄准',2200);setTimeout(startWave,1600)}
+
 $('startPV').onclick=async()=>{audioInit();await ready;mode='pv';
  scene.background=new T.Color(0x1a2028);const grid=new T.GridHelper(20,40,0x2fd8ff,0x24404c);grid.name='pvgrid';scene.add(grid);
  camera.position.set(0,1.6,0);floorY=0;enterHUD();$('place').style.display='none';alive=true;play('ai_robot_boot_sequence',.6);startWave()};
@@ -268,12 +294,13 @@ function enterHUD(){$('menu').style.display='none';$('hud').style.display='block
 function onSelect(){if(floorY===null&&(reticle.visible||!hitSrc)){floorY=reticle.visible?reticle.matrix.elements[13]:viewPos.y-1.3;reticle.visible=false;$('place').style.display='none';
  alive=true;play('ai_robot_boot_sequence',.6);notice('地面锁定 · 战斗系统启动');setTimeout(startWave,1400)}}
 function end(fromSession){alive=false;if(session&&!fromSession){session.end();return}
+ if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}$('cam').style.display='none';removeEventListener('deviceorientation',onOri);gyroOK=false;$('recenter').style.display='none';camera.fov=70;camera.updateProjectionMatrix();
  session=null;hitSrc=null;floorY=null;mode=null;reset();const g=scene.getObjectByName('pvgrid');if(g)scene.remove(g);scene.background=null;
  renderer.setAnimationLoop(loop);$('hud').style.display='none';$('menu').style.display='flex';$('msg').textContent='准备完成'}
 
 // preview drag-look
 let yawPV=0,pitchPV=0,drag=null;
-renderer.domElement.addEventListener('pointerdown',e=>{if(mode==='pv')drag={x:e.clientX,y:e.clientY}});
+renderer.domElement.addEventListener('pointerdown',e=>{if(mode==='pv'||(mode==='cam'&&!gyroOK))drag={x:e.clientX,y:e.clientY}});
 addEventListener('pointermove',e=>{if(!drag)return;yawPV-=(e.clientX-drag.x)*.005;pitchPV=Math.max(-1.2,Math.min(1.2,pitchPV-(e.clientY-drag.y)*.005));drag={x:e.clientX,y:e.clientY}});
 addEventListener('pointerup',()=>drag=null);
 addEventListener('keydown',e=>{if(e.code==='Space')fireDown=true});addEventListener('keyup',e=>{if(e.code==='Space')fireDown=false});
@@ -286,6 +313,11 @@ function loop(t,frame){const dt=Math.min(.05,clock.getDelta());
   if(floorY===null&&hitSrc){const hs=frame.getHitTestResults(hitSrc);
    if(hs.length){const hp2=hs[0].getPose(refSpace);reticle.visible=true;reticle.matrix.fromArray(hp2.transform.matrix);
     $('place').textContent='看到圆圈了 · 点一下屏幕把这里设为地面'}else reticle.visible=false}}
+ else if(mode==='cam'){
+  if(gyroOK&&gyroQ){if(yawOff===null){_f.set(0,0,-1).applyQuaternion(gyroQ);yawOff=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-Math.atan2(-_f.x,-_f.z))}
+   camera.quaternion.copy(yawOff).multiply(gyroQ)}
+  else camera.rotation.set(pitchPV,yawPV,0,'YXZ');
+  viewPos.copy(camera.position);viewDir.set(0,0,-1).applyQuaternion(camera.quaternion)}
  else if(mode==='pv'){camera.rotation.set(pitchPV,yawPV,0,'YXZ');viewPos.copy(camera.position);viewDir.set(0,0,-1).applyQuaternion(camera.quaternion)}
  if(alive){fireCD-=dt;if(reloading>0){reloading-=dt;if(reloading<=0){reloading=0;ammo=MAG;hud()}}
   if(fireDown)shoot();
