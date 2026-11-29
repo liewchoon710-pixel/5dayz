@@ -433,7 +433,7 @@ function clipsFor(g){if(g.clips)return g.clips;const C={},k=g.hipsY/REST;
  return g.clips=C}
 
 // ================= 角色（Mixamo + 共用动作包） =================
-const LOOPS=['idle','walk','run','idle_gun','walk_gun','run_gun','crawl','crouch','carry','carried','inj_idle','inj_walk'],ONES=['death','hitreact','punch','idle_attack','scream','standup','jump','climb','drink','take','bite','jumpatk','dying'];
+const LOOPS=['idle','walk','run','idle_gun','walk_gun','run_gun','crawl','crouch','carry','carried','inj_idle','inj_walk','carry_walk','box_idle','box_walk'],ONES=['death','hitreact','punch','idle_attack','scream','standup','jump','climb','drink','take','bite','jumpatk','dying'];
 function makeChar(name,prefix,height,tint){
  const g=MODELS[name];const root=T.SkeletonUtils.clone(g.scene);const wrap=new T.Group();wrap.add(root);
  root.scale.multiplyScalar(height/g.h);
@@ -3777,7 +3777,7 @@ function cyEv(cid,t){if(t){G.cy[t]=cid}else{for(const k in G.cy)if(String(G.cy[k
 function cyPose(c,id,who){if(!G.cy||!G.evac){if(c.cyD){c.cyD=0;if(c.act.carried)c.act.carried.timeScale=1}return}const sid=String(id);if(G.cy[sid]!=null){const cid=String(G.cy[sid]);const ca=cid===String(NET.me)?{pos:P.pos,y:P.y,yaw:P.c.wrap.rotation.y}:HUM[cid]?{pos:HUM[cid].pos,y:HUM[cid].c.wrap.position.y,yaw:HUM[cid].c.wrap.rotation.y}:null;
   if(ca){c.wrap.position.set(ca.pos.x,(ca.y||0),ca.pos.z);c.wrap.rotation.y=ca.yaw;if(c.act.carried){setBase(c,'carried',0);if(!c.cyD){c.cyD=1;c.act.carried.time=0}c.ts=0}}return}
  if(c.cyD){c.cyD=0}
- for(const t in G.cy)if(String(G.cy[t])===sid){if(c.act.carry)setBase(c,'carry',1);return}}
+ for(const t in G.cy)if(String(G.cy[t])===sid){const mv=/walk|run/.test(c.base)||c.cyMv;if(c.act.carry_walk&&mv)setBase(c,'carry_walk',.85);else if(c.act.carry)setBase(c,'carry',1);return}}
 function cyFrame(){if(!G.evac)return;if(cyCarrier())P.guns.forEach(g=>{if(g)g.visible=false});for(const t in G.cy){const H=HUM[String(G.cy[t])];if(H)H.guns.forEach(g=>{if(g)g.visible=false})}const me=String(NET.me);const cb=G.cy[me];if(cb!=null&&P.dn){const H=HUM[String(cb)];if(H){P.pos.set(H.pos.x,0,H.pos.z);P.y=H.c.wrap.position.y||P.y}}
  for(const k in G.cy){const H=k===me?P:HUM[k];if(!H||!H.dn||H.dead||(G.ev&&G.ev.b[k]))delete G.cy[k]}
  const b=$('tCarry');if(b){const show=!!(cyCarrier()||(!P.dn&&nearDowned()));b.style.display=show&&TOUCH?'':'none';b.textContent=cyCarrier()?(LANG==='en'?'Drop':'放下'):(LANG==='en'?'Carry':'抱起')}}
