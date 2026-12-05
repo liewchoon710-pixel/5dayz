@@ -27,6 +27,11 @@ h1{font-size:clamp(34px,7vw,64px);letter-spacing:.12em;color:#e9d9b8;text-shadow
 .mcard b{position:absolute;left:8px;right:6px;bottom:20px;z-index:1;color:#e9fbff;font-size:14px;letter-spacing:1px;text-shadow:0 1px 3px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mcard i{position:absolute;left:8px;right:6px;bottom:5px;z-index:1;color:#8fd8f0;font-size:11px;font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mcard:hover{filter:none}
+#modeRow.mopen .mcard{animation:mcIn .22s ease-out both}#modeRow.mopen .mcard:nth-child(2){animation-delay:.03s}#modeRow.mopen .mcard:nth-child(3){animation-delay:.06s}#modeRow.mopen .mcard:nth-child(4){animation-delay:.09s}#modeRow.mopen .mcard:nth-child(5){animation-delay:.12s}
+@keyframes mcIn{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:none}}
+.mexp{flex:0 0 auto;align-self:stretch;width:34px;display:flex;align-items:center;justify-content:center;font-size:30px;line-height:1;color:#5af0ff;border:1px solid rgba(90,200,255,.45);background:linear-gradient(180deg,rgba(15,30,38,.85),rgba(6,14,18,.9));cursor:pointer;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px));animation:mxP 1.8s ease-in-out infinite}
+#modeRow.mopen .mexp{animation:none}.mexp:hover{background:rgba(63,230,255,.18)}
+@keyframes mxP{0%,100%{box-shadow:0 0 0 rgba(63,230,255,0)}50%{box-shadow:0 0 12px rgba(63,230,255,.55)}}
 .mcard.sel{filter:none;border:2px solid #9ff6ff;box-shadow:0 0 16px rgba(63,230,255,.55),inset 0 0 0 1px rgba(63,230,255,.4)}
 .mcard.sel b{color:#5af0ff}
 @media (max-height:520px){#modeRow.mcards{min-height:72px}.mcard{width:122px;height:66px}.mcard b{font-size:12px;bottom:16px}.mcard i{font-size:10px;bottom:3px}}
@@ -2899,7 +2904,7 @@ function update(dt){if(G.introT>0)G.introT-=dt;if(P.wake>0){wakeFrame(dt);P.whF=
  camera.lookAt(v3.copy(camera.position).add(camF));
  // 第一人称：把离镜头太近的机体部分（胸口/肩膀）切掉，只留伸到前面的手臂和枪，不挡视线
  if(!renderer.localClippingEnabled)renderer.localClippingEnabled=true;
- P.c.wrap.traverse(o=>{if(o.isSkinnedMesh&&!o.userData.fpc){o.userData.fpc=1;const f=m=>{m=m.clone();m.clippingPlanes=[FPCLIP];return m};o.material=Array.isArray(o.material)?o.material.map(f):f(o.material)}});
+ P.c.wrap.traverse(o=>{if(o.isSkinnedMesh&&!o.userData.fpc){o.userData.fpc=1;const f=m=>{m=m.clone();m.clippingPlanes=[FPCLIP];m.side=T.DoubleSide;return m};o.material=Array.isArray(o.material)?o.material.map(f):f(o.material)}});
  if(FPV&&!(P.wake>0)&&!P.mg){FPCLIP.normal.copy(camF);FPCLIP.constant=-camF.dot(camera.position)-.3}else FPCLIP.constant=1e6;
  if(P.wake>0){const hb=P.c.bones.mixamorighead;if(hb){P.c.wrap.updateMatrixWorld(true);const q=hb.getWorldQuaternion(new T.Quaternion()),f=new T.Vector3(0,0,1).applyQuaternion(q),u=new T.Vector3(0,1,0).applyQuaternion(q);hb.getWorldPosition(camera.position);camera.position.addScaledVector(u,.09*P.c.s).addScaledVector(f,.1);(P.eyeC||(P.eyeC=new T.Vector3())).copy(camera.position);P.tpIn=VIEW==='fp'?0:1;
   // 起身后半段把视线平滑交还给玩家的朝向
@@ -3086,7 +3091,7 @@ const SOON_EN=[`<h2>🚁 Last Chopper Out</h2><div class="tg">Co-op evacuation �
 <h3>Balance</h3><ul><li>Fewer zombie players get stat boosts (health, speed).</li><li>Robot respawns scale with player count.</li><li>Host chooses when creating the room: free faction pick / auto-balance.</li></ul>
 <h3>Win / lose</h3><ul><li>Robots win: the radio survives the timer and someone is still alive.</li><li>Zombies win: the radio is destroyed, or all robots are dead with no respawns left.</li></ul>`];
 function soonShow(i){$('soonBody').innerHTML=(LANG==='en'?SOON_EN:SOON)[i];$('soon').classList.remove('hid')}
-function modeCards(el,fn){el.innerHTML='';el.classList.add('mcards');MODE_L.forEach((m,i)=>{const t=(LANG==='en'&&I18N[m[1]]?I18N[m[1]]:m[1]).split(' · '),b=document.createElement('div');b.className='mcard'+(m[0]===modeS?' sel':'');b.style.backgroundImage="url(../assets/ui/mode_"+m[0]+".webp)";const h=document.createElement('b');h.textContent=t[0];const s2=document.createElement('i');s2.textContent=t[1]||'';b.append(h,s2);b.onclick=()=>fn(i);el.appendChild(b)});const sl=el.querySelector('.sel');if(sl&&el.scrollWidth>el.clientWidth)el.scrollLeft=Math.max(0,sl.offsetLeft-el.clientWidth/2+sl.offsetWidth/2)}
+let MODEX=false;function modeCards(el,fn){el.innerHTML='';el.classList.add('mcards');el.classList.toggle('mopen',MODEX);MODE_L.forEach((m,i)=>{if(!MODEX&&m[0]!==modeS)return;const t=(LANG==='en'&&I18N[m[1]]?I18N[m[1]]:m[1]).split(' · '),b=document.createElement('div');b.className='mcard'+(m[0]===modeS?' sel':'');b.style.backgroundImage="url(../assets/ui/mode_"+m[0]+".webp)";const h=document.createElement('b');h.textContent=t[0];const s2=document.createElement('i');s2.textContent=t[1]||'';b.append(h,s2);b.onclick=()=>{if(!MODEX){MODEX=true;modeCards(el,fn);i18nApply();return}MODEX=false;fn(i)};el.appendChild(b)});{const x=document.createElement('div');x.className='mexp';x.innerHTML=MODEX?'&#x2039;':'&#x203A;';x.title=MODEX?'收起':'选择模式';x.onclick=()=>{MODEX=!MODEX;modeCards(el,fn)};el.appendChild(x)}const sl=el.querySelector('.sel');if(sl&&el.scrollWidth>el.clientWidth)el.scrollLeft=Math.max(0,sl.offsetLeft-el.clientWidth/2+sl.offsetWidth/2)}
 function chips(el,items,cur,fn){el.innerHTML='';items.forEach((n,i)=>{const b=document.createElement('div');b.className='chip'+(i===cur?' sel':'');b.textContent=n;b.onclick=()=>fn(i);el.appendChild(b)})}
 function menuMsg(t){$('menuMsg').textContent=t||''}
 (()=>{const f=()=>{const h=$('hudFrame'),m=$('menu');if(h&&m)h.style.display=m.classList.contains('hid')?'none':''};const m=document.getElementById('menu');if(m){new MutationObserver(f).observe(m,{attributes:true,attributeFilter:['class']});setTimeout(f,0)}})();
