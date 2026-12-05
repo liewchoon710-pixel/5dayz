@@ -438,7 +438,7 @@ function makeChar(name,prefix,height,tint){
  const g=MODELS[name];const root=T.SkeletonUtils.clone(g.scene);const wrap=new T.Group();wrap.add(root);
  root.scale.multiplyScalar(height/g.h);
  const bones={},mats=[];
- root.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){o.castShadow=true;o.receiveShadow=false;o.frustumCulled=false;
+ root.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){o.castShadow=true;o.receiveShadow=false;o.frustumCulled=!!o.isSkinnedMesh;if(o.isSkinnedMesh){const gg=o.geometry;if(!gg.userData.bsBig){if(!gg.boundingSphere)gg.computeBoundingSphere();gg.boundingSphere.radius*=2.5;gg.userData.bsBig=1}}
    const ms=(Array.isArray(o.material)?o.material:[o.material]).map(m=>{const c=m.clone();if('roughness' in c){c.roughness=Math.max(c.roughness??.8,.6);c.metalness=Math.min(c.metalness??0,.2)}if(tint)c.color&&c.color.multiplyScalar(tint);mats.push(c);return c});o.material=Array.isArray(o.material)?ms:ms[0]}
   if(o.isBone)bones[o.name.toLowerCase().replace(/[^a-z0-9_]/g,'')]=o});
  const mixer=new T.AnimationMixer(root),act={},C=clipsFor(g);
@@ -3877,7 +3877,7 @@ function menuShow(){if(ZTR.box)ZTR.box.style.display='none';if(!MSC){const sc=ne
  MSC.sc.environment=scene.environment}
 function menuFrame(dt){const M=MSC;if(!M||!M.bot)return false;M.t+=dt;const c=M.bot;c.wrap.rotation.y=-.35+Math.sin(M.t*.35)*.45;updChar(c,dt);
  const W=renderer.domElement.width,H=renderer.domElement.height,wide=W/H>1.25;M.cam.aspect=W/H;M.cam.position.set(0,1.25,wide?6.2:7.4);M.cam.lookAt(0,1.0,0);
- if(wide)M.cam.setViewOffset(W,H,-W*.22,0,W,H);else M.cam.clearViewOffset();M.cam.updateProjectionMatrix();M.cam.updateMatrixWorld();renderer.render(M.sc,M.cam);
+ if(wide)M.cam.setViewOffset(W,H,-W*.22,0,W,H);else M.cam.clearViewOffset();M.cam.updateProjectionMatrix();M.cam.updateMatrixWorld();renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;renderer.setRenderTarget(null);renderer.render(M.sc,M.cam);
  // 取景框跟着机器人：把脚底和头顶投影到屏幕上
  const hf=$('hudFrame');if(hf&&!wide){hf.style.display='none'}else if(hf&&hf.style.display!=='none'||hf&&!$('menu').classList.contains('hid')){const cw=innerWidth,ch=innerHeight,pr=v=>{const q=new T.Vector3(...v).project(M.cam);return[(q.x+1)/2*cw,(1-q.y)/2*ch]};
   const a=pr([0,-.05,0]),b=pr([0,2.05,0]),h=a[1]-b[1],w=h*.78,cx=(a[0]+b[0])/2;hf.style.left=(cx-w/2)+'px';hf.style.top=(b[1]-h*.06)+'px';hf.style.width=w+'px';hf.style.height=(h*1.1)+'px';hf.style.right='auto'}
