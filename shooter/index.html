@@ -1516,6 +1516,104 @@ function curlHand(c,side,a,th){const q=HG.q;for(const f of FING)for(let j=1;j<=3
  if(th)for(let j=1;j<=2;j++){const b=c.bones['mixamorig'+side+'handthumb'+j];if(b){q.setFromAxisAngle(HG.X,th);b.quaternion.multiply(q)}}}
 function orientHand(c,side,Y,N){const h=c.bones['mixamorig'+side+'hand'];if(!h)return;Y.normalize();const Z=HG.b.copy(N);Z.addScaledVector(Y,-Z.dot(Y)).normalize();const X=HG.a.crossVectors(Y,Z);HG.m.makeBasis(X,Y,Z);HG.q.setFromRotationMatrix(HG.m);h.parent.getWorldQuaternion(GH.p);h.quaternion.copy(GH.p.invert().multiply(HG.q))}
 const HGC={pistol:1,smg:1,rifle:1,shotgun:1,sniper:1};
+// ===== 液态金属手：拿武器时整条手臂化为镜面液态金属，包住握把/刀柄 =====
+const LIQ={NC:26,crt:null,ccam:null,cT:0,ck:0,objs:new Set(),t:0};
+const LIQ_GL=`float lqh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float lqn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(lqh(i),lqh(i+vec3(1,0,0)),f.x),mix(lqh(i+vec3(0,1,0)),lqh(i+vec3(1,1,0)),f.x),f.y),mix(mix(lqh(i+vec3(0,0,1)),lqh(i+vec3(1,0,1)),f.x),mix(lqh(i+vec3(0,1,1)),lqh(i+vec3(1,1,1)),f.x),f.y),f.z);}
+vec3 lqStudio(vec3 r){float y=r.y;vec3 c=mix(vec3(.008,.012,.025),vec3(.16,.26,.42),smoothstep(-.4,.95,y));c*=.4+.6*smoothstep(-.3,.3,sin(y*6.+r.x*4.+r.z*3.));c+=vec3(.7,.85,1.)*exp(-abs(y-.1)*18.)*.9;
+ c+=vec3(1.)*pow(max(dot(r,normalize(vec3(.4,.8,.3))),0.),260.)*10.;c+=vec3(.6,.85,1.)*pow(max(dot(r,normalize(vec3(-.7,.35,-.4))),0.),110.)*5.;c+=vec3(.9)*pow(max(dot(r,normalize(vec3(.1,.2,-1.))),0.),40.)*1.2;return c;}
+vec3 lqShade(vec3 p,vec3 n,vec3 rd,samplerCube env,float ck,vec3 vc,float t){vec3 r=reflect(rd,n);vec3 col=(textureCube(env,vec3(-r.x,r.y,r.z)).rgb*1.2*ck+lqStudio(r))*vec3(.85,.93,1.05);col=pow(col,vec3(1.35))*1.45;
+ float v=lqn(p*26.+vec3(t*.4,0,0))*.7+lqn(p*55.)*.3;float m=smoothstep(.45,.7,lqn(p*9.+3.));float vein=smoothstep(.022,.0,abs(v-.5))*m,core=smoothstep(.008,.0,abs(v-.5))*m;return col+vc*(vein*1.6+core*2.5)*(1.+.3*sin(t*4.+p.y*50.));}`;
+function liqLow(){return (LS.get('scqh-gfx')??(TOUCH?'1':'2'))==='0'}
+function liqEnv(){if(!LIQ.crt){LIQ.crt=new T.WebGLCubeRenderTarget(64,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});LIQ.ccam=new T.CubeCamera(.1,50,LIQ.crt);scene.add(LIQ.ccam);try{const sc0=new T.Scene();LIQ.ccam.update(renderer,sc0)}catch(e){}}return LIQ.crt.texture}
+function liqCube(dt){LIQ.cT-=dt;if(LIQ.cT>0||!P.c||!LIQ.objs.size||liqLow())return;LIQ.cT=1.2;const hid=[];for(const o of LIQ.objs)if(o.visible){o.visible=false;hid.push(o)}const wv=P.c.wrap.visible;P.c.wrap.visible=false;
+ LIQ.ccam.position.set(P.pos.x,P.y+1.3,P.pos.z);try{LIQ.ccam.update(renderer,scene);LIQ.ck=1}catch(e){LIQ.ck=0}P.c.wrap.visible=wv;hid.forEach(o=>o.visible=true)}
+function liqArmMat(c,fp){const m=new T.ShaderMaterial({clipping:true,uniforms:{uT:{value:0},uK:{value:0},uVC:{value:new T.Color(c.lightU?c.lightU.uV.value:VCOL[visC].c)},uEnv:{value:liqEnv()},uCK:{value:0}},
+ vertexShader:`#include <common>
+ #include <skinning_pars_vertex>
+ #include <clipping_planes_pars_vertex>
+ uniform float uT;attribute float aD;varying float vD;varying vec3 vWP;varying vec3 vWN;
+ void main(){vD=aD;
+ #include <beginnormal_vertex>
+ #include <skinbase_vertex>
+ #include <skinnormal_vertex>
+ #include <begin_vertex>
+ transformed+=objectNormal*(.004+.003*sin(uT*3.+position.y*60.+position.x*40.));
+ #include <skinning_vertex>
+ vec4 w=modelMatrix*vec4(transformed,1.);vWP=w.xyz;vWN=normalize(mat3(modelMatrix)*objectNormal);vec4 mvPosition=viewMatrix*w;gl_Position=projectionMatrix*mvPosition;
+ #include <clipping_planes_vertex>
+ }`,
+ fragmentShader:`#include <clipping_planes_pars_fragment>
+ uniform float uT,uK,uCK;uniform vec3 uVC;uniform samplerCube uEnv;varying float vD;varying vec3 vWP;varying vec3 vWN;
+ ${LIQ_GL}
+ void main(){
+ #include <clipping_planes_fragment>
+ float fr=uK*1.25-vD;if(fr<0.)discard;vec3 rd=normalize(vWP-cameraPosition);vec3 n=normalize(vWN);n=normalize(n+(vec3(lqn(vWP*22.+uT*.3),lqn(vWP*22.+7.),lqn(vWP*22.-uT*.3))-.5)*.12);if(dot(n,rd)>0.)n=-n;
+ vec3 col=lqShade(vWP,n,rd,uEnv,uCK,uVC,uT);col+=uVC*smoothstep(.1,.0,fr)*2.5;gl_FragColor=vec4(col,1.);
+ #include <tonemapping_fragment>
+ #include <encodings_fragment>
+ }`});if(fp)m.clippingPlanes=[FPCLIP];return m}
+function liqArms(c,fp){if(c.liqA!==undefined)return c.liqA;c.liqA=null;const sm=c.lod&&c.lod.hi;if(!sm||!sm.skeleton||!sm.parent)return null;const geo=sm.geometry,bones=sm.skeleton.bones,SI=geo.attributes.skinIndex,SW=geo.attributes.skinWeight,PA=geo.attributes.position,n=PA.count;
+ const bp=nm=>{const i=bones.findIndex(b=>b.name.toLowerCase().replace(/[:_]/g,'')==='mixamorig'+nm);return i<0?null:new T.Vector3().setFromMatrixPosition(sm.skeleton.boneInverses[i].clone().invert())};
+ const R={};const v=new T.Vector3();
+ for(const sd of['right','left']){const sh=bp(sd+'arm'),wr=bp(sd+'hand');if(!sh||!wr)continue;const L=sh.distanceTo(wr)*1.15;
+  const S=new Set(bones.map((b,i)=>new RegExp('mixamorig:?'+sd+'(arm|forearm|hand)','i').test(b.name)?i:-1).filter(i=>i>=0));
+  const inS=i=>(S.has(SI.getX(i))&&SW.getX(i)>.3)||(S.has(SI.getY(i))&&SW.getY(i)>.45);const aD=new Float32Array(n);
+  for(let i=0;i<n;i++){if(!inS(i))continue;v.fromBufferAttribute(PA,i).applyMatrix4(sm.bindMatrix);aD[i]=clamp(v.distanceTo(wr)/L,0,1)}
+  const idx=geo.index?geo.index.array:null,cnt=idx?idx.length:n,tri=[];for(let t=0;t<cnt;t+=3){const a=idx?idx[t]:t,b=idx?idx[t+1]:t+1,cc=idx?idx[t+2]:t+2;if(inS(a)+inS(b)+inS(cc)>=2)tri.push(a,b,cc)}
+  const g=new T.BufferGeometry();for(const k of['position','normal','skinIndex','skinWeight'])g.setAttribute(k,geo.attributes[k]);g.setAttribute('aD',new T.BufferAttribute(aD,1));g.setIndex(tri);
+  const m=new T.SkinnedMesh(g,liqArmMat(c,fp));m.bind(sm.skeleton,sm.bindMatrix);m.frustumCulled=false;m.position.copy(sm.position);m.quaternion.copy(sm.quaternion);m.scale.copy(sm.scale);m.visible=false;m.renderOrder=1;sm.parent.add(m);LIQ.objs.add(m);R[sd]=m}
+ return c.liqA=R}
+function liqHandMat(c){const NC=LIQ.NC;return new T.ShaderMaterial({uniforms:{uA:{value:Array.from({length:NC},()=>new T.Vector4())},uB:{value:Array.from({length:NC},()=>new T.Vector4())},uN:{value:0},uT:{value:0},uVC:{value:new T.Color(c.lightU?c.lightU.uV.value:VCOL[visC].c)},uPV:{value:new T.Matrix4()},uEnv:{value:liqEnv()},uCK:{value:0}},
+ extensions:{fragDepth:true},side:T.BackSide,
+ vertexShader:'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+ fragmentShader:`#define NC ${NC}
+ uniform vec4 uA[NC];uniform vec4 uB[NC];uniform int uN;uniform float uT,uCK;uniform vec3 uVC;uniform mat4 uPV;uniform samplerCube uEnv;varying vec3 vW;
+ ${LIQ_GL}
+ float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
+ float cap(vec3 p,vec3 a,vec3 b,float ra,float rb){vec3 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-8),0.,1.);return length(pa-ba*h)-mix(ra,rb,h);}
+ float map(vec3 p){float d=1e5;for(int i=0;i<NC;i++){if(i>=uN)break;d=smin(d,cap(p,uA[i].xyz,uB[i].xyz,uA[i].w,uB[i].w),.009);}return d+(lqn(p*90.+vec3(0,uT*1.5,0))-.5)*.003;}
+ vec3 nrm(vec3 p){vec2 e=vec2(.0007,0);return normalize(vec3(map(p+e.xyy)-map(p-e.xyy),map(p+e.yxy)-map(p-e.yxy),map(p+e.yyx)-map(p-e.yyx)));}
+ void main(){vec3 ro=cameraPosition,rd=normalize(vW-ro);float t=0.,tmax=length(vW-ro);bool hit=false;vec3 p;
+  for(int i=0;i<64;i++){p=ro+rd*t;float d=map(p);if(d<.0005){hit=true;break;}t+=max(d*.92,.0008);if(t>tmax)break;}
+  if(!hit)discard;vec3 col=lqShade(p,nrm(p),rd,uEnv,uCK,uVC,uT);gl_FragColor=vec4(col,1.);
+  #include <tonemapping_fragment>
+  #include <encodings_fragment>
+  vec4 cl=uPV*vec4(p,1.);gl_FragDepthEXT=(cl.z/cl.w)*.5+.5;}`})}
+function liqHand(c){if(c.liqH)return c.liqH;const m=new T.Mesh(new T.BoxGeometry(1,1,1),liqHandMat(c));m.frustumCulled=false;m.renderOrder=2;m.visible=false;scene.add(m);
+ m.onBeforeRender=(r,s,cam)=>m.material.uniforms.uPV.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);LIQ.objs.add(m);return c.liqH=m}
+const LQV=new T.Vector3(),LQB=new T.Box3();
+// 液态手的形状（胶囊列表），坐标在武器自身坐标系
+function liqCaps(c,mode,g,k){const caps=[];const s=Math.max(.02,k);const C=(a,b,ra,rb)=>caps.push([a,b,ra*s,rb*s]);g.updateMatrixWorld(true);const L=(x,y,z)=>g.localToWorld(new T.Vector3(x,y,z));
+ const B=nm=>c.bones['mixamorig'+nm].getWorldPosition(new T.Vector3());const wr=B('righthand'),el=B('rightforearm');
+ if(mode===3){// 刀柄：沿刀柄 z 轴包住
+  if(!c.fpK)C(wr.clone().lerp(el,.1),L(.022,0,-.03),.03,.024);C(L(0,0,-.05),L(0,0,.05),.024,.022);
+  for(let i=0;i<4;i++){const z=-.04+i*.025;C(L(.026,.0,z),L(.0,-.026,z+.002),.011,.01);C(L(.0,-.026,z+.002),L(-.022,-.004,z+.003),.01,.009)}
+  C(L(-.02,.018,-.03),L(-.012,.024,.02),.011,.008);return caps}
+ const two=mode===2,ud=g.userData;
+ C(wr.clone().lerp(el,.12),L(.03,-.05,-.035),.03,.026);
+ for(let i=0;i<4;i++){const kn=L(.024,-.022-i*.021,.006);C(L(.03,-.04-i*.006,-.03),kn,.013,.0115);const f1=L(.008,-.024-i*.021,.03),f2=L(-.017,-.026-i*.021,.018),f3=L(-.022,-.027-i*.021,-.006),r=[.0115,.0118,.0112,.0098][i];C(kn,f1,r,r*.95);C(f1,f2,r*.95,r*.9);C(f2,f3,r*.9,r*.75)}
+ C(L(.012,-.06,-.05),L(-.018,-.03,-.045),.014,.012);C(L(-.018,-.03,-.045),L(-.024,-.004,-.014),.012,.009);C(L(0,-.02,0),L(0,-.026,.03),.006,.0045);
+ const zf=two?.12:.06,zb=two?(ud.bz||-.25)*.85:-.04;for(const sx of[.014,-.014]){C(L(sx*1.1,-.03,-.03),L(sx,.006,-.015),.006,.0055);C(L(sx,.006,-.015),L(sx,.012,zf),.0055,.003)}
+ if(two)C(L(0,-.02,-.05),L(0,-.035,zb),.008,.005);
+ C(L(.004,-.135,-.046),L(.006,-.152,-.044),.007,.004);
+ if(two&&ud.lh&&c.bones.mixamoriglefthand){const lh=ud.lh,y=lh.y+.02,lw=B('lefthand'),le=B('leftforearm');C(lw.clone().lerp(le,.12),L(-.034,y-.01,lh.z-.02),.03,.026);
+  for(let i=0;i<4&&caps.length<LIQ.NC-1;i++){const z=lh.z-.035+i*.022,kn=L(-.03,y-.03,z);C(L(-.036,y,lh.z-.025),kn,.013,.0115);const f1=L(-.008,y-.05,z+.003),f2=L(.02,y-.04,z+.005),f3=L(.03,y-.012,z+.006),r=[.0115,.0118,.0112,.0098][i];C(kn,f1,r,r*.95);C(f1,f2,r*.95,r*.9);C(f2,f3,r*.9,r*.75)}}
+ return caps.slice(0,LIQ.NC)}
+function sLiq(inn,vol){if(inn){noise(520,.38,.16*vol,'bandpass',0,1.6);tone(240,70,.32,.1*vol,'sine')}else{tone(320,950,.09,.12*vol,'sine');noise(2400,.07,.08*vol,'highpass')}}
+// 每帧：mode 0=无 1=单手枪 2=双手枪 3=刀；g=武器物体
+function liqFrame(c,mode,g,dt,me){if(!c||!c.bones)return;const want=mode>0&&g?1:0;c.lk=c.lk||0;const pk=c.lk;c.lk=clamp(c.lk+(want?dt/.3:-dt/.25),0,1);
+ if(me&&want&&pk===0)sLiq(1,1);if(me&&!want&&pk>0&&c.lk===0)sLiq(0,1);c.lqMode=want?mode:c.lqMode;
+ if(c.lk<=0&&!c.liqA){return}const A=liqArms(c,me);const k=c.lk,ease=k*k*(3-2*k);LIQ.t+=0;const tt=performance.now()/1000;
+ const two=(c.lqMode===2);c.lkL=clamp((c.lkL||0)+((want&&mode===2)?dt/.3:-dt/.25),0,1);
+ if(A){for(const sd of['right','left']){const m=A[sd];if(!m)continue;const kk=sd==='right'?ease:c.lkL*c.lkL*(3-2*c.lkL);m.visible=kk>0&&c.wrap.visible&&(!c.lod||!c.lod.lo||c.lod.hi.visible);const u=m.material.uniforms;u.uK.value=kk;u.uT.value=tt;u.uCK.value=LIQ.ck}}
+ for(const sd of['right','left']){const kk=sd==='right'?k:c.lkL;const hb=c.bones['mixamorig'+sd+'hand'];if(c.fist&&c.fist[sd]&&kk>0)c.fist[sd].visible=liqLow()&&kk>.55;if(hb&&kk>0)hb.scale.setScalar(kk>.55?.001:1)}
+ const H=(c.lk>.05&&g&&!liqLow())?liqHand(c):c.liqH;if(!H)return;
+ const near=c.wrap.getWorldPosition(LQV).distanceTo(camera.position)<16;if(!(c.lk>.05&&g&&near&&!liqLow()&&c.wrap.visible)){H.visible=false;return}
+ const caps=liqCaps(c,c.lqMode,g,ease),u=H.material.uniforms,Aa=u.uA.value,Bb=u.uB.value;LQB.makeEmpty();
+ caps.forEach((cp,i)=>{Aa[i].set(cp[0].x,cp[0].y,cp[0].z,cp[2]);Bb[i].set(cp[1].x,cp[1].y,cp[1].z,cp[3]);LQB.expandByPoint(cp[0]);LQB.expandByPoint(cp[1])});u.uN.value=caps.length;u.uT.value=tt;u.uCK.value=LIQ.ck;
+ LQB.expandByScalar(.05);LQB.getCenter(H.position);LQB.getSize(H.scale);H.visible=true}
+
 // 握枪拳头：机器人原本的手是张开的整块装甲，握不住枪，握枪时换成机械拳头模型包住握把
 let FISTG=null;
 function fistParts(){if(FISTG)return FISTG;const P=[];const C=[0,.098,.022],Rr=.024,A=[-100,-20,60,130].map(a=>a*Math.PI/180);
@@ -1554,7 +1652,7 @@ function holdGun(c,g,wi,yaw,pitch){const w=WP[wi];if(!w||!HGC[w.cat])return fals
  const wR=fistGrip(c,g);IK.r.copy(rr);armIK(c,'right',wR,1);c.wrap.updateMatrixWorld(true);fistGrip(c,g);
  if(!one&&ud.lh){const wL=fistGuard(c,g);IK.r.copy(rr);armIK(c,'left',wL,-1);c.wrap.updateMatrixWorld(true);fistGuard(c,g)}
  else{fistOff(c,'left');const L=lsh.getWorldPosition(new T.Vector3());L.y-=.56*s;L.addScaledVector(new T.Vector3(fr.x,0,fr.z).normalize(),.07*s).addScaledVector(rr,.02*s);IK.r.copy(rr);armIK(c,'left',L,-1);curlHand(c,'left',.45,0)}
- return true}
+ c.lqM=one?1:2;return true}
 let HOLDT={pr:[.5,-.1,-.02],sh:[.05,-.06,-.03],rw:[0,-.03,-.095],ry:[.85,-.25,-.3],lw:[-.05,-.04,-.03],ly:[.7,.45,.2],rc:.9,lc:.85,smg:.3,fpR:0,rN:1,lN:-1,rg:[0,-.045,-.022],fs:1,rake:.26,lgy:.03,fro:[.05,-.035,-.1]};
 function leftOnGun(c,g){const p=g.userData.lh;if(!p)return;g.updateMatrixWorld(true);IK.r.set(-1,0,0).applyQuaternion(g.quaternion);armIK(c,'left',g.localToWorld(IK.tl.copy(p)).clone(),-1)}
 // ---------- 人物（远端玩家 / 电脑） ----------
@@ -1589,6 +1687,7 @@ function updHumans(dt){const now=performance.now();
   if(H.swT){H.swT+=dt;if(H.swT>=.3&&H.wShow!==H.w)H.wShow=H.w;low=H.swT<.3?H.swT/.3:Math.max(0,(.6-H.swT)/.3);if(H.swT>=.6)H.swT=0}
   H.guns.forEach(g=>{if(g)g.visible=false});const g=H.dead||onMG?null:gunOf(H.guns,H.wShow);if(g)g.visible=true;let hg=false;
   fistOff(H.c);if(H.clb&&H.ty>H.cly0+.3)mantleHands(H.c,H.yaw,H.clx,H.clz,H.ty,1);else if(onMG)poseOnMG(H.c,MGS[H.u]);else if(!H.dead&&H.a!==2&&H.a!==5&&H.pos.distanceToSquared(P.pos)<3600){if(g&&!H.swT&&!(low>.05))hg=holdGun(H.c,g,H.wShow,H.yaw,H.pitch);if(!hg)poseArms(H.c,H.wShow,H.yaw,H.pitch,low,0)}
+  liqFrame(H.c,hg&&!H.dead?(H.c.lqM||0):0,g,dt,false);H.c.lqM=0;
   if(g&&!H.dead&&!hg)placeGun(g,H.c,H.yaw,H.pitch);if(g&&!hg&&!H.dead&&!H.swT&&H.a!==2&&WP[H.wShow]&&WP[H.wShow].cat!=='pistol'&&H.pos.distanceToSquared(P.pos)<3600)leftOnGun(H.c,g);if(H.spinT>0){H.spinT-=dt;if(g&&H.wShow===WI.m134){const b=g.userData.brl||(g.userData.brl=g.getObjectByName('brl'));if(b)b.rotation.x+=40*dt}}
   if(H.ring)H.ring.material.opacity=H.dead?.15:.8;if(H.tag)H.tag.visible=!H.dead}}
 // 统一的“人”：自己 + HUM
@@ -3021,7 +3120,7 @@ function update(dt){if(G.introT>0)G.introT-=dt;if(P.wake>0){wakeFrame(dt);P.whF=
     L=camera.position.clone().addScaledVector(camR,-.24).addScaledVector(cu,-.62).addScaledVector(camF,.02);// 单手持枪：左手垂在身侧
     const two=W0.cat!=='pistol'&&fist&&g.userData.lh&&!(low>.05)&&!(rk>0);if(two)L=fistGuard(P.c,g);else fistOff(P.c,'left');
     if(rk>0){const mg=g.localToWorld(new T.Vector3(0,-g.userData.H*.6,g.userData.L*.12));L.lerp(mg,rk)}
-    poseHands(P.c,R,L);P.c.wrap.updateMatrixWorld(true);if(fist){fistGrip(P.c,g);if(two)fistGuard(P.c,g)}else{fistOff(P.c,'right');gripHand(P.c,'right',cu,1)}}else fistOff(P.c)}
+    poseHands(P.c,R,L);P.c.wrap.updateMatrixWorld(true);P.c.lqM=fist?(two?2:1):0;if(fist){fistGrip(P.c,g);if(two)fistGuard(P.c,g)}else{fistOff(P.c,'right');gripHand(P.c,'right',cu,1)}}else fistOff(P.c)}
   else{if(P.climb){const C=P.climb,k=Math.min(1,C.t/C.d);mantleHands(P.c,C.yaw,C.hx,C.hz,C.y1,k>.04&&k<.88?1:0)}if(P.wake>0){}else if(!sprint&&!P.climb&&!P.pin&&!P.roll&&!(P.pushT>0)&&!(relP>0)&&!(low>.05)&&!pump&&holdGun(P.c,g,G.cur,P.yaw,ap)){P.hg=1}else{P.hg=0;fistOff(P.c);if(!(P.wake>0)&&!sprint&&!P.climb&&!P.pin&&!P.roll&&!(P.pushT>0))poseArms(P.c,G.cur,P.yaw,ap,low,Math.max(relP>0?relP:0,pump?pump*.5:0));const hp=boneW(P.c,'mixamorigrighthand',v4);if(hp)g.position.copy(hp);else g.position.set(P.pos.x,1.3,P.pos.z);g.lookAt(v3.copy(camera.position).addScaledVector(camF,40))}
    if(relP>0&&(W0.rt==='revolver'||W0.rt==='break'))g.rotateX(rk*.6);g.rotateX(-P.vk*2);if(!P.hg&&!sprint&&!P.climb&&!P.pin&&!(relP>0)&&!(low>.05)&&!(P.wake>0)&&W0.cat!=='pistol')leftOnGun(P.c,g)}}
  if(P.fireCd>0)P.fireCd-=dt;
@@ -3038,6 +3137,7 @@ function update(dt){if(G.introT>0)G.introT-=dt;if(P.wake>0){wakeFrame(dt);P.whF=
    if(FPV){const cu=v4.crossVectors(camR,camF);kn.position.copy(camera.position).addScaledVector(camR,.25-k*.45).addScaledVector(cu,-.12+Math.sin(k*Math.PI)*.08).addScaledVector(camF,.35);kn.lookAt(v3.copy(kn.position).addScaledVector(camF,1).addScaledVector(camR,-1+k*2))}
    else{const hp=boneW(P.c,'mixamorigrighthand',v3);if(hp)kn.position.copy(hp);kn.lookAt(v4.copy(kn.position).addScaledVector(camF,1))}}}
  else if(KNIFE)KNIFE.visible=false;
+ {const km=P.knife>0&&KNIFE&&KNIFE.visible;P.c.fpK=km&&FPV;const md=P.dead||P.thr>0?0:km?3:(P.c.lqM||0);liqFrame(P.c,md,km?KNIFE:gunOf(P.guns,G.cur),dt,true);P.c.lqM=0}
  if(P.thr>0)P.thr-=dt;
  updBox(dt);updPaP(dt);updPU(dt);updThrows(dt);gadUpd(dt);
  if(P.papT>0){P.guns.forEach(g=>{if(g)g.visible=false})}
@@ -3980,7 +4080,7 @@ function nvCss(){const cv=renderer.domElement,usePost=GFX&&GFX.q>0;cv.style.filt
 const LAMPS=[];function lampPool(){if(LAMPS.length)return;for(let i=0;i<3;i++){const l=new T.SpotLight(0xfff0d0,0,40,.62,.45,1.3);l.castShadow=false;scene.add(l,l.target);LAMPS.push(l)}}
 function lampFrame(t){if(MAP&&MAP.env&&!MAP.env.dark){FLASH.visible=!!P.lamp&&!P.dead;FLASH.intensity=P.lamp?6:0}
  lampPool();const L=ST.filter(S=>S.k===9&&!S.dead);for(let i=0;i<LAMPS.length;i++){const l=LAMPS[i],S=L[i];if(!S){l.intensity=0;continue}const fx=-Math.sin(S.ry),fz=-Math.cos(S.ry);l.position.set(S.x,S.y+2.1,S.z);l.target.position.set(S.x+fx*14,S.y,S.z+fz*14);l.intensity=MAP.env.night||MAP.env.dark?6:2.5*(.9+.1*Math.sin(t*37+i))}}
-function stFrame(dt){const t=performance.now()/1000;evFrame(dt);cyFrame();mvButtons();vzFrame(dt);lampFrame(t);mlampFrame(t);brkTw(dt);if(P.carryB!=null&&P.dead){const i=P.carryB,B=BRK[i];P.carryB=null;if(B){const y=groundH(P.pos,.2,P.y+.4);stSend(['mv',i,r2(P.pos.x),r2(P.pos.z),r2(B.ry),0,r2(y)])}}if(BFX.length)brkFrame(dt);rkFrame(dt);
+function stFrame(dt){const t=performance.now()/1000;evFrame(dt);cyFrame();mvButtons();liqCube(dt);vzFrame(dt);lampFrame(t);mlampFrame(t);brkTw(dt);if(P.carryB!=null&&P.dead){const i=P.carryB,B=BRK[i];P.carryB=null;if(B){const y=groundH(P.pos,.2,P.y+.4);stSend(['mv',i,r2(P.pos.x),r2(P.pos.z),r2(B.ry),0,r2(y)])}}if(BFX.length)brkFrame(dt);rkFrame(dt);
  for(const S of ST){if(S.shk>0){S.shk-=dt;const k=Math.max(0,S.shk)/.16;S.g.rotation.z=Math.sin(t*70)*.035*k;S.g.rotation.x=Math.cos(t*61)*.025*k}else if(S.g.rotation.z){S.g.rotation.z=0;S.g.rotation.x=0}
   const u=S.g.userData;if(u.led)u.led.visible=(t*2.2+S.id*.37)%1<.3;if(u.bea){const on=(t*1.1)%1<.5;u.bea.material.opacity=on?1:.15}if(u.beam)u.beam.material.opacity=.38+Math.sin(t*3)*.12}
  bldFrame(dt);
