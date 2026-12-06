@@ -5,3 +5,6 @@ glock / p226 / revolver
     glock texture + reference = The national interest (Google images)
     pistol texture + reference = Pinterest (Google images)
     revolver texture + reference = Fallout wiki - Fandom (Google images)
+
+shooter/melee: knife / axe / spear / woodenbat_barbed / woodenbat_saw / guitar
+  — "Zombie Apocalypse Kit" by Quaternius, CC0 1.0. https://quaternius.com
