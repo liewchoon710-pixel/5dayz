@@ -1587,7 +1587,7 @@ const LQV=new T.Vector3(),LQB=new T.Box3();
 function liqCaps(c,mode,g,k){const caps=[];const s=Math.max(.02,k);const C=(a,b,ra,rb)=>caps.push([a,b,ra*s,rb*s]);g.updateMatrixWorld(true);const L=(x,y,z)=>g.localToWorld(new T.Vector3(x,y,z));
  const B=nm=>c.bones['mixamorig'+nm].getWorldPosition(new T.Vector3());const wr=B('righthand'),el=B('rightforearm');
  if(mode===3){// 刀柄：沿刀柄 z 轴包住
-  if(!c.fpK)C(wr.clone().lerp(el,.1),L(.022,0,-.03),.03,.024);C(L(0,0,-.05),L(0,0,.05),.024,.022);
+  C(wr.clone().lerp(el,.1),L(.022,0,-.03),.03,.024);C(L(0,0,-.05),L(0,0,.05),.024,.022);
   for(let i=0;i<4;i++){const z=-.04+i*.025;C(L(.026,.0,z),L(.0,-.026,z+.002),.011,.01);C(L(.0,-.026,z+.002),L(-.022,-.004,z+.003),.01,.009)}
   C(L(-.02,.018,-.03),L(-.012,.024,.02),.011,.008);return caps}
  const two=mode===2,ud=g.userData;
@@ -1600,9 +1600,18 @@ function liqCaps(c,mode,g,k){const caps=[];const s=Math.max(.02,k);const C=(a,b,
  if(two&&ud.lh&&c.bones.mixamoriglefthand){const lh=ud.lh,y=lh.y+.02,lw=B('lefthand'),le=B('leftforearm');C(lw.clone().lerp(le,.12),L(-.034,y-.01,lh.z-.02),.03,.026);
   for(let i=0;i<4&&caps.length<LIQ.NC-1;i++){const z=lh.z-.035+i*.022,kn=L(-.03,y-.03,z);C(L(-.036,y,lh.z-.025),kn,.013,.0115);const f1=L(-.008,y-.05,z+.003),f2=L(.02,y-.04,z+.005),f3=L(.03,y-.012,z+.006),r=[.0115,.0118,.0112,.0098][i];C(kn,f1,r,r*.95);C(f1,f2,r*.95,r*.9);C(f2,f3,r*.9,r*.75)}}
  return caps.slice(0,LIQ.NC)}
+// 近战武器固定在手里：用手骨骼的方向，武器跟着挥砍动作转
+let KNH={n:1,h:1,off:[0,.075,.02],fw:[.07,0,-.06]};const KNM=new T.Matrix4(),KNX=new T.Vector3(),KNY=new T.Vector3(),KNZ=new T.Vector3();
+function meleeInHand(c,kn){const hb=c.bones.mixamorigrighthand;if(!hb)return;c.wrap.updateMatrixWorld(true);const e=hb.matrixWorld.elements;
+ const hx=new T.Vector3(e[0],e[1],e[2]).normalize(),hy=new T.Vector3(e[4],e[5],e[6]).normalize(),hz=new T.Vector3(e[8],e[9],e[10]).normalize(),s=c.s||1;
+ const back=hz.clone().multiplyScalar(-KNH.n);// 手背方向
+ const z=KNZ.crossVectors(hy,back).multiplyScalar(KNH.h).normalize();// 刀柄方向（刀刃那头）
+ const x=KNX.copy(back),y=KNY.crossVectors(z,x).normalize();x.crossVectors(y,z).normalize();
+ KNM.makeBasis(x,y,z);kn.quaternion.setFromRotationMatrix(KNM);
+ kn.position.setFromMatrixPosition(hb.matrixWorld).addScaledVector(hy,KNH.off[1]*s).addScaledVector(back,-KNH.off[2]*s).addScaledVector(hx,KNH.off[0]*s)}
 function sLiq(inn,vol){if(inn){noise(520,.38,.16*vol,'bandpass',0,1.6);tone(240,70,.32,.1*vol,'sine')}else{tone(320,950,.09,.12*vol,'sine');noise(2400,.07,.08*vol,'highpass')}}
 // 每帧：mode 0=无 1=单手枪 2=双手枪 3=刀；g=武器物体
-function liqFrame(c,mode,g,dt,me){if(!c||!c.bones)return;const want=mode>0&&g?1:0;c.lk=c.lk||0;const pk=c.lk;c.lk=clamp(c.lk+(want?dt/.3:-dt/.25),0,1);
+function liqFrame(c,mode,g,dt,me){if(!c||!c.bones)return;const want=mode>0&&g?1:0;c.lk=c.lk||0;const pk=c.lk;c.lk=clamp(c.lk+(want?dt/(mode===3?.08:.3):-dt/.25),0,1);
  if(me&&want&&pk===0)sLiq(1,1);if(me&&!want&&pk>0&&c.lk===0)sLiq(0,1);c.lqMode=want?mode:c.lqMode;
  if(c.lk<=0&&!c.liqA){return}const A=liqArms(c,me);const k=c.lk,ease=k*k*(3-2*k);LIQ.t+=0;const tt=performance.now()/1000;
  const two=(c.lqMode===2);c.lkL=clamp((c.lkL||0)+((want&&mode===2)?dt/.3:-dt/.25),0,1);
@@ -3134,8 +3143,8 @@ function update(dt){if(G.introT>0)G.introT-=dt;if(P.wake>0){wakeFrame(dt);P.whF=
  else if($('msg').textContent.startsWith('倒地'))$('msg').textContent='';
  {const dn=!P.dead&&!P.dn?nearDowned():null;if(dn&&(IN.k.KeyE||IN.use)){P.revT=(P.revT||0)+dt*mods().rev;if(P.revT>=3){P.revT=0;nsend('rv',{v:dn.id,by:NET.me});missionEv('rv');addXP(60);popTxt('救起了 '+dn.name)}}else P.revT=0}
  if(P.knife>0){const t0=P.knife;P.knife-=dt;if(t0>.3&&P.knife<=.3)knifeHit();if(G.melee===2&&(t0>.42&&P.knife<=.42||t0>.16&&P.knife<=.16))knifeHit();const kn=knifeMesh();kn.children.forEach(o=>{if(o.userData.ml!=null)o.visible=o.userData.ml===(G.melee|0)});kn.visible=P.knife>0&&!P.dead;if(kn.visible){const k=1-P.knife/.5;
-   if(FPV){const cu=v4.crossVectors(camR,camF);kn.position.copy(camera.position).addScaledVector(camR,.25-k*.45).addScaledVector(cu,-.12+Math.sin(k*Math.PI)*.08).addScaledVector(camF,.35);kn.lookAt(v3.copy(kn.position).addScaledVector(camF,1).addScaledVector(camR,-1+k*2))}
-   else{const hp=boneW(P.c,'mixamorigrighthand',v3);if(hp)kn.position.copy(hp);kn.lookAt(v4.copy(kn.position).addScaledVector(camF,1))}}}
+   if(FPV){const cu=v4.crossVectors(camR,camF);kn.position.copy(camera.position).addScaledVector(camR,.3-k*.45).addScaledVector(cu,-.2+Math.sin(k*Math.PI)*.1).addScaledVector(camF,.55);kn.lookAt(v3.copy(kn.position).addScaledVector(camF,1).addScaledVector(camR,-1+k*2));kn.updateMatrixWorld(true);IK.r.copy(camR);armIK(P.c,'right',kn.localToWorld(new T.Vector3(...KNH.fw)),1);P.c.wrap.updateMatrixWorld(true)}
+   else meleeInHand(P.c,kn)}}
  else if(KNIFE)KNIFE.visible=false;
  {const km=P.knife>0&&KNIFE&&KNIFE.visible;P.c.fpK=km&&FPV;const md=P.dead||P.thr>0?0:km?3:(P.c.lqM||0);liqFrame(P.c,md,km?KNIFE:gunOf(P.guns,G.cur),dt,true);P.c.lqM=0}
  if(P.thr>0)P.thr-=dt;
