@@ -1586,10 +1586,10 @@ const LQV=new T.Vector3(),LQB=new T.Box3();
 // 液态手的形状（胶囊列表），坐标在武器自身坐标系
 function liqCaps(c,mode,g,k){const caps=[];const s=Math.max(.02,k);const C=(a,b,ra,rb)=>caps.push([a,b,ra*s,rb*s]);g.updateMatrixWorld(true);const L=(x,y,z)=>g.localToWorld(new T.Vector3(x,y,z));
  const B=nm=>c.bones['mixamorig'+nm].getWorldPosition(new T.Vector3());const wr=B('righthand'),el=B('rightforearm');
- if(mode===3){// 刀柄：沿刀柄 z 轴包住
-  C(wr.clone().lerp(el,.1),L(.022,0,-.03),.03,.024);C(L(0,0,-.05),L(0,0,.05),.024,.022);
-  for(let i=0;i<4;i++){const z=-.04+i*.025;C(L(.026,.0,z),L(.0,-.026,z+.002),.011,.01);C(L(.0,-.026,z+.002),L(-.022,-.004,z+.003),.01,.009)}
-  C(L(-.02,.018,-.03),L(-.012,.024,.02),.011,.008);return caps}
+ if(mode===3){// 照人手握法：手背在 +x，指节朝 -y，手腕从 +x+y 接上，四指从前方绕到另一侧，拇指压在上面
+  C(wr.clone().lerp(el,.1),L(.034,.03,-.012),.03,.026);C(L(.034,.016,-.034),L(.034,.016,.034),.025,.024);
+  for(let i=0;i<4;i++){const z=-.03+i*.02,r=[.0105,.0112,.0108,.0095][i];C(L(.03,-.012,z),L(.004,-.03,z),r,r);C(L(.004,-.03,z),L(-.024,-.014,z),r,r*.95);C(L(-.024,-.014,z),L(-.02,.014,z),r*.95,r*.8)}
+  C(L(.022,.03,.036),L(-.008,.03,.044),.012,.011);C(L(-.008,.03,.044),L(-.026,.004,.04),.011,.009);return caps}
  const two=mode===2,ud=g.userData;
  C(wr.clone().lerp(el,.12),L(.03,-.05,-.035),.03,.026);
  for(let i=0;i<4;i++){const kn=L(.024,-.022-i*.021,.006);C(L(.03,-.04-i*.006,-.03),kn,.013,.0115);const f1=L(.008,-.024-i*.021,.03),f2=L(-.017,-.026-i*.021,.018),f3=L(-.022,-.027-i*.021,-.006),r=[.0115,.0118,.0112,.0098][i];C(kn,f1,r,r*.95);C(f1,f2,r*.95,r*.9);C(f2,f3,r*.9,r*.75)}
@@ -1600,6 +1600,16 @@ function liqCaps(c,mode,g,k){const caps=[];const s=Math.max(.02,k);const C=(a,b,
  if(two&&ud.lh&&c.bones.mixamoriglefthand){const lh=ud.lh,y=lh.y+.02,lw=B('lefthand'),le=B('leftforearm');C(lw.clone().lerp(le,.12),L(-.034,y-.01,lh.z-.02),.03,.026);
   for(let i=0;i<4&&caps.length<LIQ.NC-1;i++){const z=lh.z-.035+i*.022,kn=L(-.03,y-.03,z);C(L(-.036,y,lh.z-.025),kn,.013,.0115);const f1=L(-.008,y-.05,z+.003),f2=L(.02,y-.04,z+.005),f3=L(.03,y-.012,z+.006),r=[.0115,.0118,.0112,.0098][i];C(kn,f1,r,r*.95);C(f1,f2,r*.95,r*.9);C(f2,f3,r*.9,r*.75)}}
  return caps.slice(0,LIQ.NC)}
+// 第一人称近战：手从右下伸上来，武器竖着握在拳里朝上，挥砍时由右上往左下画弧
+let FPM={hp:[.18,-.12,.56],hs:[-.28,-.07,.05],a0:-.45,a1:1.2,l0:.35,l1:-.3};
+function meleeFP(c,kn,k){const cu=v4.crossVectors(camR,camF).normalize(),F=FPM;const e=k<.25?0:Math.min(1,(k-.25)/.5),sm=e*e*(3-2*e);
+ const tgt=camera.position.clone().addScaledVector(camR,F.hp[0]+F.hs[0]*sm).addScaledVector(cu,F.hp[1]+F.hs[1]*sm+.05*Math.sin(sm*Math.PI)).addScaledVector(camF,F.hp[2]+F.hs[2]*Math.sin(sm*Math.PI));
+ const a=F.a0+(F.a1-F.a0)*sm,ln=F.l0+(F.l1-F.l0)*sm;// 武器朝向：向上，挥出时往前下
+ const Zw=cu.clone().multiplyScalar(Math.cos(a)).addScaledVector(camF,Math.sin(a)).addScaledVector(camR,ln).normalize();
+ const Kn=camF.clone().multiplyScalar(Math.cos(a)).addScaledVector(cu,-Math.sin(a));Kn.addScaledVector(Zw,-Kn.dot(Zw)).normalize();// 指节朝前
+ const Yw=Kn.clone().negate(),Xw=new T.Vector3().crossVectors(Yw,Zw).normalize();
+ IK.r.copy(camR);armIK(c,'right',tgt,1);c.wrap.updateMatrixWorld(true);
+ orientHand(c,'right',Kn.clone(),Xw.clone().multiplyScalar(-KNH.n));c.wrap.updateMatrixWorld(true);meleeInHand(c,kn)}
 // 近战武器固定在手里：用手骨骼的方向，武器跟着挥砍动作转
 let KNH={n:1,h:1,off:[0,.075,.02],fw:[.07,0,-.06]};const KNM=new T.Matrix4(),KNX=new T.Vector3(),KNY=new T.Vector3(),KNZ=new T.Vector3();
 function meleeInHand(c,kn){const hb=c.bones.mixamorigrighthand;if(!hb)return;c.wrap.updateMatrixWorld(true);const e=hb.matrixWorld.elements;
@@ -2506,8 +2516,8 @@ function addFire(e){const [,x,y,z,r,life,pid]=e;const sp=[];for(let k=0;k<9;k++)
 function pipeTarget(p){let best=null,bd=30;for(const d of GAD.dec||[]){const q=Math.hypot(d.x-p.x,d.z-p.z);if(q<22&&q<bd){bd=q;best=v4.set(d.x,0,d.z).clone()}}for(const q of THR.list){if(q.k!=='pipe')continue;const d=Math.hypot(q.m.position.x-p.x,q.m.position.z-p.z);if(d<bd){bd=d;best=q.m.position}}return best}
 // 近战刀
 // 近战武器（模型来自 Quaternius Zombie Apocalypse Kit，CC0）。模型沿 +Z，握把在原点附近
-const MELEE=[{f:'knife',n:'战术刀',s:.55,z:0,rz:-Math.PI/2,r:2.3,cone:.45,dmg:160,snd:0},{f:'axe',n:'消防斧',s:.7,z:-.02,rz:-Math.PI/2,r:2.8,cone:.15,dmg:480,snd:1},{f:'woodenbat_saw',n:'锯片球棒',s:.72,z:.1,r:2.5,cone:.3,dmg:150,hits:3,snd:2},
- {f:'woodenbat_barbed',n:'钉子球棒',s:.72,z:.1,r:2.6,cone:.25,dmg:320,snd:1},{f:'spear',n:'长矛',s:.85,z:-.12,r:3.4,cone:.65,dmg:280,snd:0},{f:'guitar',n:'吉他',s:.62,z:-.1,r:2.7,cone:.2,dmg:260,snd:3}];
+const MELEE=[{f:'knife',n:'战术刀',s:.55,z:.03,rz:-Math.PI/2,r:2.3,cone:.45,dmg:160,snd:0},{f:'axe',n:'消防斧',s:.7,z:.08,rz:-Math.PI/2,r:2.8,cone:.15,dmg:480,snd:1},{f:'woodenbat_saw',n:'锯片球棒',s:.72,z:.15,r:2.5,cone:.3,dmg:150,hits:3,snd:2},
+ {f:'woodenbat_barbed',n:'钉子球棒',s:.72,z:.15,r:2.6,cone:.25,dmg:320,snd:1},{f:'spear',n:'长矛',s:.85,z:-.15,r:3.4,cone:.65,dmg:280,snd:0},{f:'guitar',n:'吉他',s:.62,z:0,r:2.7,cone:.2,dmg:260,snd:3}];
 function meleeLoad(g){MELEE.forEach((m,i)=>{getBuf(GUNBASE.replace(/guns\/?$/,'melee/')+m.f+'.glb').then(b=>b&&GL.parse(b,'',gl=>{try{const w=new T.Group();const o=gl.scene;o.scale.setScalar(m.s);o.position.z=m.z;if(m.fl)o.rotation.y=Math.PI;o.traverse(x=>{if(x.isMesh){x.castShadow=true;x.frustumCulled=false}});w.add(o);w.rotation.z=m.rz||0;w.userData.ml=i;w.visible=false;g.add(w);
   g.children.forEach(c=>{if(c!==w&&c.userData.box&&c.userData.ml===i)c.userData.ml=-1})}catch(e){console.warn('melee',m.f,e)}},e=>console.warn('melee',m.f,e))).catch(e=>console.warn('melee',m.f,e))})}
 let KNIFE=null;function knifeMesh(){if(KNIFE)return KNIFE;const g=new T.Group();const bl=new T.Mesh(new T.BoxGeometry(.012,.035,.2),new T.MeshStandardMaterial({color:0xc8ccd0,metalness:.9,roughness:.25}));bl.position.z=.13;g.add(bl);
@@ -3148,7 +3158,7 @@ function update(dt){if(G.introT>0)G.introT-=dt;if(P.wake>0){wakeFrame(dt);P.whF=
  else if($('msg').textContent.startsWith('倒地'))$('msg').textContent='';
  {const dn=!P.dead&&!P.dn?nearDowned():null;if(dn&&(IN.k.KeyE||IN.use)){P.revT=(P.revT||0)+dt*mods().rev;if(P.revT>=3){P.revT=0;nsend('rv',{v:dn.id,by:NET.me});missionEv('rv');addXP(60);popTxt('救起了 '+dn.name)}}else P.revT=0}
  if(P.knife>0){const t0=P.knife;P.knife-=dt;if(t0>.3&&P.knife<=.3)knifeHit();if((MELEE[G.melee|0]||{}).hits===3&&(t0>.42&&P.knife<=.42||t0>.16&&P.knife<=.16))knifeHit();const kn=knifeMesh();kn.children.forEach(o=>{if(o.userData.ml!=null)o.visible=o.userData.ml===(G.melee|0)});kn.visible=P.knife>0&&!P.dead;if(kn.visible){const k=1-P.knife/.5;
-   if(FPV){const cu=v4.crossVectors(camR,camF);kn.position.copy(camera.position).addScaledVector(camR,.3-k*.45).addScaledVector(cu,-.2+Math.sin(k*Math.PI)*.1).addScaledVector(camF,.55);kn.lookAt(v3.copy(kn.position).addScaledVector(camF,1).addScaledVector(camR,-1+k*2));kn.updateMatrixWorld(true);IK.r.copy(camR);armIK(P.c,'right',kn.localToWorld(new T.Vector3(...KNH.fw)),1);P.c.wrap.updateMatrixWorld(true)}
+   if(FPV)meleeFP(P.c,kn,k)
    else meleeInHand(P.c,kn)}}
  else if(KNIFE)KNIFE.visible=false;
  {const km=P.knife>0&&KNIFE&&KNIFE.visible;P.c.fpK=km&&FPV;const md=P.dead||P.thr>0?0:km?3:(P.c.lqM||0);liqFrame(P.c,md,km?KNIFE:gunOf(P.guns,G.cur),dt,true);P.c.lqM=0}
