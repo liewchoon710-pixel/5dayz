@@ -8,3 +8,4 @@ glock / p226 / revolver
 
 shooter/melee: knife / axe / spear / woodenbat_barbed / woodenbat_saw / guitar
   — "Zombie Apocalypse Kit" by Quaternius, CC0 1.0. https://quaternius.com
+hmg.glb — handheld heavy machine gun model supplied by KC (assets/mx/env2/handheld_heavy_machine_gun.glb)
