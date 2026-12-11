@@ -287,7 +287,7 @@ body.touch #bbar{bottom:auto;top:54px}body.touch .bi{min-width:58px;padding:5px 
   <div class="tb" id="tMG" style="display:none">上枪</div>
   <div class="tb zOnly" id="tBuild">工事</div>
   <div class="tb" id="tDet" style="display:none;width:50px;height:50px;right:calc(256px + env(safe-area-inset-right));bottom:130px;font-size:12px;background:rgba(150,40,30,.6)">引爆</div>
-  <div class="tb zOnly" id="tLas" style="display:none">激光</div><div class="tb zOnly" id="tSon" style="display:none">声波</div><div class="tb zOnly" id="tGrp" style="display:none">钩爪</div><div class="tb zOnly" id="tDash" style="display:none">冲刺</div><div class="tb zOnly" id="tThr">手雷</div><div class="tb zOnly" id="tThrS">⇄</div><div class="tb" id="tKnife">刀</div>
+  <div class="tb zOnly" id="tLas" style="display:none">激光</div><div class="tb zOnly" id="tSon" style="display:none">声波</div><div class="tb zOnly" id="tGrp" style="display:none">钩爪</div><div class="tb zOnly" id="tDash" style="display:none">冲刺</div><div class="tb zOnly" id="tThr">手雷</div><div class="tb zOnly" id="tThrS">⇄</div><div class="tb" id="tKnife">近战</div>
 </div>
 
 <div id="layBg" class="hid"></div><div id="layBar" class="hid"><b onclick="this.parentNode.classList.toggle('up')" style="cursor:pointer">拖动按钮到你想要的位置 ⇅</b><span id="laySel">点选一个按钮可以调大小</span><input type="range" id="laySz" min="60" max="170" value="100"><button class="btn" onclick="layReset()">恢复默认</button><button class="btn" onclick="layEdit(false)">完成</button></div>
@@ -307,6 +307,7 @@ body.touch #bbar{bottom:auto;top:54px}body.touch .bi{min-width:58px;padding:5px 
   <div id="vzWrap" style="display:none"><div class="lbl">你的阵营</div><div class="row" id="vzRow"></div><div id="zcWrap" style="display:none"><div class="lbl">丧尸种类</div><div class="row" id="zcRow"></div><div id="zcDesc" style="font-size:12px;opacity:.8;margin:2px 0 6px"></div></div></div>
   <div class="lbl">难度</div><div class="row" id="diffRow"></div>
   <div id="aiWrap"><div class="lbl">电脑补位（凑满 4v4）</div><div class="row" id="aiRow"></div></div>
+  <div id="mrWrap" style="display:none"><div class="lbl">武器限制</div><div class="row" id="mrRow"></div></div>
   <div id="mapWrap" style="display:none"><div class="lbl">地图</div><div class="row" id="mapRow"></div></div>
   <div id="pvpWRow" class="row"></div>
   <div class="row" style="margin-top:12px"><button class="btn" id="bSolo">单人开始</button><button class="btn" id="bCreate">创建房间</button><button class="btn" id="bMatch" style="background:linear-gradient(#2a8f5a,#1d6b42)">快速匹配</button></div>
@@ -349,7 +350,7 @@ body.touch #bbar{bottom:auto;top:54px}body.touch .bi{min-width:58px;padding:5px 
   <div style="font-size:14px;opacity:.7">房间号</div><div id="lbRoom" style="font-size:38px;letter-spacing:.25em;color:#f0c08a">-----</div>
   <button class="btn g" id="bCopy" style="padding:6px 14px;font-size:13px;min-width:0">复制邀请链接</button><div id="lbLink"></div>
   <div id="lbOpt" class="lbl" style="opacity:.9"></div>
-  <div id="lbHostOpt"><div class="row" id="lbModeRow"></div><div class="row" id="lbDiffRow"></div><div class="row" id="lbAiRow"></div><div class="lbl" style="margin-top:6px">第一张地图</div><div class="row" id="lbMapRow"></div><div class="row" id="lbPubRow"></div></div>
+  <div id="lbHostOpt"><div class="row" id="lbModeRow"></div><div class="row" id="lbDiffRow"></div><div class="row" id="lbAiRow"></div><div class="row" id="lbMrRow"></div><div class="lbl" style="margin-top:6px">第一张地图</div><div class="row" id="lbMapRow"></div><div class="row" id="lbPubRow"></div></div>
   <div id="lbList"></div>
   <div class="row"><button class="btn g" id="bTeam">换队</button><button class="btn" id="bLbStart">开始游戏</button><button class="btn g" id="bLeave">离开房间</button></div>
   <div id="lbMsg" class="lbl" style="opacity:.85"></div>
@@ -1720,7 +1721,7 @@ function updHumans(dt){const now=performance.now();
   if(H.zp){H.guns.forEach(g=>{if(g)g.visible=false});if(H.ring)H.ring.material.opacity=H.dead?.15:.8;if(H.tag)H.tag.visible=!H.dead;continue}
   if(H.wShow===undefined)H.wShow=H.w;if(H.w!==H.wShow&&!H.swT)H.swT=.001;let low=0;
   if(H.swT){H.swT+=dt;if(H.swT>=.3&&H.wShow!==H.w)H.wShow=H.w;low=H.swT<.3?H.swT/.3:Math.max(0,(.6-H.swT)/.3);if(H.swT>=.6)H.swT=0}
-  H.guns.forEach(g=>{if(g)g.visible=false});const g=H.dead||onMG?null:gunOf(H.guns,H.wShow);if(g)g.visible=true;let hg=false;
+  H.guns.forEach(g=>{if(g)g.visible=false});const g=H.dead||onMG||H.hm?null:gunOf(H.guns,H.wShow);if(g)g.visible=true;let hg=false;
   fistOff(H.c);if(H.clb&&H.ty>H.cly0+.3)mantleHands(H.c,H.yaw,H.clx,H.clz,H.ty,1);else if(onMG)poseOnMG(H.c,MGS[H.u]);else if(!H.dead&&H.a!==2&&H.a!==5&&H.pos.distanceToSquared(P.pos)<3600){if(g&&!H.swT&&!(low>.05))hg=holdGun(H.c,g,H.wShow,H.yaw,H.pitch);if(!hg)poseArms(H.c,H.wShow,H.yaw,H.pitch,low,0)}
   liqFrame(H.c,hg&&!H.dead?(H.c.lqM||0):0,g,dt,false);H.c.lqM=0;
   if(g&&!H.dead&&!hg)placeGun(g,H.c,H.yaw,H.pitch);if(g&&!hg&&!H.dead&&!H.swT&&H.a!==2&&WP[H.wShow]&&WP[H.wShow].cat!=='pistol'&&H.pos.distanceToSquared(P.pos)<3600)leftOnGun(H.c,g);if(H.spinT>0){H.spinT-=dt;if(g&&H.wShow===WI.m134){const b=g.userData.brl||(g.userData.brl=g.getObjectByName('brl'));if(b)b.rotation.x+=40*dt}}
@@ -1838,7 +1839,7 @@ function beginMatch0(cfg){G.introT=3.6;
  G.cfg=cfg;G.ffa=cfg.mode==='ffa';G.vz=cfg.mode==='vz';G.zt=G.vz||cfg.mode==='pvp';G.mode=G.ffa||G.vz?'pvp':cfg.mode==='evac'?'z':cfg.mode;G.evac=cfg.mode==='evac';G.ev=null;G.mid=cfg.mid;if(coopM(cfg.mode)){const n=Math.max(1,Object.keys(cfg.teams||{}).length);let sd=((cfg.seed|0)%2147483646)+1;const r=()=>(sd=(sd*16807)%2147483647)/2147483647;const L=n<=1?.85:n<=2?.95:n<=4?1.08:n<=6?1.2:1.3;DIFF[3]={n:'自动',hp:L*(.85+r()*.35),dmg:L*(.8+r()*.4),spd:Math.min(1.22,(.92+.12*(L-.85))*(.95+r()*.1)),acc:L};diffI=3;G.evN=5+Math.floor(r()*3)}else diffI=Math.min(2,cfg.diff|0);document.body.classList.toggle('pvp',G.mode==='pvp');
  Object.assign(G,{wave:0,queue:[],spawnT:0,cash:0,score:0,kills:0,heads:0,deaths:0,cur:0,last:0,inter:0,left:0,sc:[0,0],tl:PVP_TIME,zid:1,R:{},paused:false,botT:0,allDeadT:0,ended:false,sup:8,radDead:0,trkT:0,stDirty:1,stN:0,radWarn:0});
  P.team=(cfg.teams&&cfg.teams[NET.me])|0;P.zp=G.zt&&P.team===1;P.zc=P.zp?zcSel:null;rost(NET.me);
- G.melee=0;G.ws=WP.map((w,i)=>({own:false,lv:1,mag:w.mag,res:w.res,pap:false}));G.slots=[WI.glock,-1,-1];G.slot=0;G.ws[WI.glock].own=true;for(const k in PERK)delete PERK[k];for(const k in CARD)delete CARD[k];
+ G.melee=0;G.mh=false;G.mown={0:1};G.mr=(G.cfg&&G.cfg.mr)||'all';G.ws=WP.map((w,i)=>({own:false,lv:1,mag:w.mag,res:w.res,pap:false}));G.slots=[WI.glock,-1,-1];G.slot=0;G.ws[WI.glock].own=true;for(const k in PERK)delete PERK[k];for(const k in CARD)delete CARD[k];
  if(P.zp){P.c=zPlayerChar(NET.me,P.zc);scene.add(P.c.wrap)}else{P.c=makeChar(skinId(skinI),'h_',1.8);scene.add(P.c.wrap);roboize(P.c,mySk(),()=>P.dead?0:P.hp/100,skNum(mySk()))}
  P.guns=[];
  P.hp=100;P.ar=0;P.dead=false;P.relT=0;P.fireCd=0;P.aim=0;P.aimOn=false;P.aimT=false;P.hurtT=0;P.rec=0;P.respT=0;$('tAim').classList.remove('on');
@@ -1854,7 +1855,7 @@ function respawnP(first){if(G.mode==='pvp'){THR.inv.emp=2;THR.sel='emp';try{thrB
   const pw=pvpPrimary();if(G.slots[1]!==pw){if(G.slots[1]>=0)G.ws[G.slots[1]].own=false;G.slots[1]=pw;G.ws[pw].own=true}G.slots.forEach(i=>{if(i>=0){const st=wStat(i);G.ws[i].mag=st.mag;G.ws[i].res=st.res}});P.relT=0;G.slot=1;equip(pw,true)}
  else{const c0=centerSpawn(),q=c0||(MAP.ps?MAP.ps():[rand(-2.5,2.5),rand(1,4)]);P.pos.set(q[0],0,q[1]);P.y=c0?c0[2]:(MAP.psY||0);if(first){P.yaw=0;P.pitch=-.08}}pushOut(P.pos,.5,'p',P.y);
  P.hp=mods().hp;P.guns.forEach(g=>{if(g)g.visible=false});gunOf(P.guns,G.cur).visible=true;hud(true)}
-function equip(i,force){if(!G.ws[i].own)return;if(P.mg&&!force)return;P.burst=0;P.cyc=0;{const sc=!!WP[i].scope;$('tAim').style.display=sc?'':'none';if(!sc){P.aimT=false;$('tAim').classList.remove('on')}}
+function equip(i,force){if(!G.ws[i].own)return;if(P.mg&&!force)return;if(meleeOnly()){G.cur=i;G.mh=true;G.melee=G.mr==='fist'?FISTI:0;P.guns.forEach(g=>{if(g)g.visible=false});if(!force)hud(true);return}G.mh=false;P.burst=0;P.cyc=0;{const sc=!!WP[i].scope;$('tAim').style.display=sc?'':'none';if(!sc){P.aimT=false;$('tAim').classList.remove('on')}}
  if(force){G.cur=i;P.sw=null;P.relT=0;P.guns.forEach((g,j)=>{if(g)g.visible=false});if(!P.dead)gunOf(P.guns,i).visible=true;hud(true);return}
  if(P.sw?P.sw.to===i:i===G.cur)return;G.last=G.cur;P.relT=0;P.sw={t:0,d:WP[i].cat==='pistol'?.45:WP[i].cat==='sniper'?.85:.7,to:i,done:false};sClick()}
 function mashP(){if(!P.pin)return;P.mash++;P.shake=.15;if(P.mash>=8){const zid=P.pin;P.pin=null;popTxt('挣脱了！');if(isHost()){const z=zById(zid);if(z)z.hDmg=999}else nsend('brk',{z:zid,p:NET.me})}}
@@ -1946,7 +1947,7 @@ function spreadDir(base){const d=new T.Vector3().copy(camF);d.x+=rand(-1,1)*base
 const PERK={},CARD={};
 function mods(){const c=k=>CARD[k]||0;return{dmg:(1+.15*c('dmg'))*(PERK.dtap?1.2:1),mag:1+.25*c('mag'),res:1+.4*c('res'),rel:(PERK.speed?.5:1)*Math.pow(.8,c('rel')),rate:PERK.dtap?.77:1,
  spd:(PERK.stamin?1.15:1)*(1+.1*c('spd')),hs:1+.3*c('hs'),hp:(PERK.jug?200:100)+25*c('hp'),dr:1-.1*c('dr'),shop:Math.pow(.85,c('shop')),pierce:c('pierce'),regen:1+c('regen'),thr:c('thr'),rev:(PERK.qrev?2:1)*(1+.5*c('medic')),knife:c('knife')}}
-function fire(){if(P.wake>0)return;if(P.mg)return mgFire();const i=G.cur,w=WP[i],s=G.ws[i],st=wStat(i),M=mods();
+function fire(){if(P.wake>0)return;if(P.mg)return mgFire();if(G.mh)return knife();const i=G.cur,w=WP[i],s=G.ws[i],st=wStat(i),M=mods();
  if(P.relT>0&&w.rt==='shell'&&s.mag>0){P.relT=0;sMech('pump')}
  if(P.relT>0||P.fireCd>0||P.dead||P.sw||P.cyc>0||P.knife>0||P.thr>0||P.papT>0||P.roll||P.pushT>0)return;
  if(w.spin&&(P.spin||0)<1){P.spinHold=.18;return}
@@ -1993,12 +1994,12 @@ function finishReload(){const i=G.cur,w=WP[i],s=G.ws[i],st=wStat(i);
   if(s.mag<st.mag&&s.res>0){P.relT=w.rel*mods().rel;P.relD=P.relT;setTimeout(()=>{if(P.relT>0)sMech('shell')},P.relD*400)}else sMech('pump');hud();return}
  const need=st.mag-s.mag;const take=s.res===Infinity?need:Math.min(need,s.res);s.mag+=take;if(s.res!==Infinity)s.res-=take;hud()}
 // ---- 武器栏：副武器 + 两把主武器
-function equipSlot(k){if(P.dn&&k!==0)return;if(G.slots[k]==null||G.slots[k]<0)return;G.slot=k;equip(G.slots[k])}
+function equipSlot(k){if(meleeOnly())return;if(P.dn&&k!==0)return;if(G.slots[k]==null||G.slots[k]<0)return;G.slot=k;equip(G.slots[k])}
 function giveGun(i){const w=WP[i],st0=G.ws[i];st0.own=true;const st=wStat(i);st0.mag=st.mag;st0.res=st.res;
  let k=w.cat==='pistol'?0:G.slots[1]<0?1:G.slots[2]<0?2:(G.slot===0?1:G.slot);
  if(G.slots.includes(i))k=G.slots.indexOf(i);const old=G.slots[k];if(old>=0&&old!==i){G.ws[old].own=false;G.ws[old].pap=false;if(P.guns[old])P.guns[old].visible=false}
  G.slots[k]=i;G.slot=k;equip(i,G.state!=='play');hud(true)}
-function cycleSlot(d){const L=[0,1,2].filter(k=>G.slots[k]>=0);const k=L.indexOf(G.slot);equipSlot(L[(k+d+L.length)%L.length])}
+function cycleSlot(d){if(meleeOnly())return;const L=[0,1,2].filter(k=>G.slots[k]>=0);L.push(3);const k=G.mh?L.length-1:L.indexOf(G.slot);const n=L[(k+d+L.length)%L.length];if(n===3)equipMelee(true);else{if(G.mh)G.mh=false;equipSlot(n)}}
 function remoteShot(f){const [w,ox,oy,oz,ex,ey,ez]=f;const W=w===99?MGW:(WP[w]||WP[0]);v1.set(ox,oy,oz);v2.set(ex,ey,ez);if(W.fm){flameFx(v1,v2.sub(v1).normalize(),9);return}tracer(v1,v2);emit(v2,3,[1,.8,.4],2.5,.9,9.8,.3);
  if(W.fl&&!flashS.visible){flashS.material.map=flashTex(W.fl.sh);flashS.material.color.setHex(W.fl.c);flashS.position.copy(v1);flashS.scale.setScalar(W.fl.s);flashS.visible=true;flashS.userData.t=.04}
  const d=v1.distanceTo(P.pos);if(d<80&&AC){const a=Math.atan2(ox-P.pos.x,oz-P.pos.z)-(P.yaw+Math.PI);(W.snd&&W.snd.c?sGunW:sGun)(W,clamp(1-d/80,.06,.8),-Math.sin(a))}}
@@ -2324,7 +2325,7 @@ const ARM=[{k:'cash',n:'起始资金 +500',c:300,max:3},{k:'armor',n:'开局护�
 function applyArmory(){const a=PROF.arm;G.cash+=500*(a.cash|0);P.ar=Math.min(100,50*(a.armor|0));THR.inv={nade:2+(a.nade|0),molo:1,pipe:1,drone:0,turret:0,hturret:0,shield:0,emp:0,decoy:0,repair:0,trip:0};G.gad={laser:0,sonic:0,lcd:0,scd:0,lon:0,grap:0,dash:0,nvs:0,gcd:0,dcd:0};gadClear();if(a.uzi){G.ws[WI.uzi].own=true;G.slots[1]=WI.uzi}}
 // 机器人对战：开局和每次死亡后可以自由选主武器（不受等级限制）
 function pvpList(){return WP.map((w,i)=>i).filter(i=>WP[i].cat!=='pistol')}
-function pvpPick(show){let el=$('pvpPick');if(!show){if(el)el.style.display='none';return}
+function pvpPick(show){let el=$('pvpPick');if(!show||(meleeOnly()&&!P.zp)){if(el)el.style.display='none';return}
  if(!el){el=document.createElement('div');el.id='pvpPick';document.body.appendChild(el);const st=document.createElement('style');st.textContent=`#pvpPick{position:fixed;left:50%;bottom:12vh;transform:translateX(-50%);z-index:40;background:rgba(10,14,16,.42);backdrop-filter:blur(2px);border:1px solid #3a4248;border-radius:12px;padding:10px 12px;max-width:94vw;color:#e8e2d6;font-size:13px}
 #pvpPick .t{font-weight:800;color:#ffb347;margin-bottom:6px}#pvpPick .g{display:flex;flex-wrap:wrap;gap:6px;max-height:34vh;overflow:auto}#pvpPick button{background:rgba(29,36,40,.55);color:#e8e2d6;border:1px solid #3a4248;border-radius:8px;padding:6px 10px;font-size:13px}#pvpPick button.on{background:#ffb347;color:#111;border-color:#ffb347;font-weight:800}`;document.head.appendChild(st)}
  if(P.zp){zcPick(el);return}
@@ -2361,7 +2362,7 @@ function placeCrates(seed){let a=(seed^0x5bd1e995)>>>0||7;const R=()=>{a=(a+0x6D
 function crateLoot(){const r=Math.random(),own=i=>G.ws[i].own;
  if(r<.28){const L=WP.map((w,i)=>i).filter(i=>(WP[i].box||WP[i].id==='hmg')&&!own(i));if(L.length){const i=L[Math.random()*L.length|0];giveGun(i);return '重武器：'+WP[i].n}}
  if(r<.52){const L=WP.map((w,i)=>i).filter(i=>!WP[i].box&&WP[i].cat!=='pistol'&&WP[i].id!=='hmg'&&!own(i));if(L.length){const i=L[Math.random()*L.length|0];giveGun(i);return '枪械：'+WP[i].n}}
- if(r<.7){const k=1+(Math.random()*(MELEE.length-1)|0);G.melee=k;return '近战：'+MELEE[k].n}
+ if(r<.7){const k=1+(Math.random()*(MELEE.length-2)|0);G.melee=k;G.mown[k]=1;return '近战：'+MELEE[k].n}
  const T2=[['nade',2,'手雷 ×2'],['molo',2,'燃烧瓶 ×2'],['drone',1,'无人机'],['turret',1,'炮台球'],['hturret',1,'机甲炮台'],['shield',1,'能量盾'],['pmg',1,'便携重机枪']];
  if(Math.random()<.85){const t=T2[Math.random()*T2.length|0];THR.inv[t[0]]=(THR.inv[t[0]]|0)+t[1];THR.sel=t[0];cycleSel();return t[2]}G.cash+=600;return '$600'}
 function useCrate(m){if(m.wv===G.wave)return popTxt('这个宝箱本波已经开过了');const c=Math.round(300*mods().shop);if(G.cash<c)return popTxt('资金不足 $'+c);G.cash-=c;m.wv=G.wave;m.op=1;const got=crateLoot();
@@ -2581,7 +2582,7 @@ function gadUpd2(dt){if(G.gad){G.gad.gcd>0&&(G.gad.gcd-=dt);G.gad.dcd>0&&(G.gad.
  if(GAD.scanT>0){GAD.scanT-=dt;const al=G.zs.filter(z=>!z.dead);while(GAD.mk.length<al.length){const m=new T.Sprite(new T.SpriteMaterial({map:TX_GLOW,color:0x3aff6a,transparent:true,depthTest:false,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));m.renderOrder=999;scene.add(m);GAD.mk.push(m)}
   GAD.mk.forEach((m,k)=>{const z=al[k];m.visible=!!z&&GAD.scanT>0&&P.nvg;if(z){m.position.set(z.c.wrap.position.x,(z.y||0)+1.2,z.c.wrap.position.z);m.scale.set(.9,1.9,1);m.material.opacity=Math.min(1,GAD.scanT)*(.6+.3*Math.sin(performance.now()/90))}})}
  else if(GAD.mk.length){GAD.mk.forEach(m=>scene.remove(m));GAD.mk=[]}}
-function throwIt(){const k=THR.sel;if(P.dead||P.dn||P.mg||P.thr>0||THR.inv[k]<=0||(G.mode!=='z'&&k!=='emp'))return;THR.inv[k]--;P.thr=.55;if(k!=='drone')playOnce(P.c,'throw',1.8);noise(600,.2,.2,'bandpass');
+function throwIt(){const k=THR.sel;if(meleeOnly()||P.dead||P.dn||P.mg||P.thr>0||THR.inv[k]<=0||(G.mode!=='z'&&k!=='emp'))return;THR.inv[k]--;P.thr=.55;if(k!=='drone')playOnce(P.c,'throw',1.8);noise(600,.2,.2,'bandpass');
  const o=v1.copy(camera.position).addScaledVector(camF,.6);if(VIEW!=='fp')o.set(P.pos.x,P.y+1.6,P.pos.z).addScaledVector(camR,.3).addScaledVector(camF,.5);
  const v=v2.copy(camF).multiplyScalar(15).add(v3.set(0,3.5,0)).add(P.vel);const e=[k,r2(o.x),r2(o.y),r2(o.z),r2(v.x),r2(v.y),r2(v.z),NET.me,Math.random().toString(36).slice(2,7)];
  spawnThrow(e);nsend('th',e);if(THR.inv[k]<=0)cycleThr();hud(true)}
@@ -2614,12 +2615,18 @@ function pipeTarget(p){let best=null,bd=30;for(const d of GAD.dec||[]){const q=M
 // 近战刀
 // 近战武器（模型来自 Quaternius Zombie Apocalypse Kit，CC0）。模型沿 +Z，握把在原点附近
 const MELEE=[{f:'knife',n:'战术刀',s:.55,z:.03,rz:-Math.PI/2,r:2.3,cone:.45,dmg:160,snd:0},{f:'axe',n:'消防斧',s:.7,z:.08,rz:-Math.PI/2,r:2.8,cone:.15,dmg:480,snd:1},{f:'woodenbat_saw',n:'锯片球棒',s:.72,z:.15,r:2.5,cone:.3,dmg:150,hits:3,snd:2},
- {f:'woodenbat_barbed',n:'钉子球棒',s:.72,z:.15,r:2.6,cone:.25,dmg:320,snd:1},{f:'spear',n:'长矛',s:.85,z:-.15,r:3.4,cone:.65,dmg:280,snd:0},{f:'guitar',n:'吉他',s:.62,z:0,r:2.7,cone:.2,dmg:260,snd:3}];
-function meleeLoad(g){MELEE.forEach((m,i)=>{getBuf(GUNBASE.replace(/guns\/?$/,'melee/')+m.f+'.glb').then(b=>b&&GL.parse(b,'',gl=>{try{const w=new T.Group();const o=gl.scene;o.scale.setScalar(m.s);o.position.z=m.z;if(m.fl)o.rotation.y=Math.PI;o.traverse(x=>{if(x.isMesh){x.castShadow=true;x.frustumCulled=false}});w.add(o);w.rotation.z=m.rz||0;w.userData.ml=i;w.visible=false;g.add(w);
+ {f:'woodenbat_barbed',n:'钉子球棒',s:.72,z:.15,r:2.6,cone:.25,dmg:320,snd:1},{f:'spear',n:'长矛',s:.85,z:-.15,r:3.4,cone:.65,dmg:280,snd:0},{f:'guitar',n:'吉他',s:.62,z:0,r:2.7,cone:.2,dmg:260,snd:3},{f:null,fist:1,n:'拳头',s:1,z:0,r:1.9,cone:.45,dmg:90,pvp:30,snd:0}];const FISTI=MELEE.length-1;
+function meleeLoad(g){MELEE.forEach((m,i)=>{if(!m.f)return;getBuf(GUNBASE.replace(/guns\/?$/,'melee/')+m.f+'.glb').then(b=>b&&GL.parse(b,'',gl=>{try{const w=new T.Group();const o=gl.scene;o.scale.setScalar(m.s);o.position.z=m.z;if(m.fl)o.rotation.y=Math.PI;o.traverse(x=>{if(x.isMesh){x.castShadow=true;x.frustumCulled=false}});w.add(o);w.rotation.z=m.rz||0;w.userData.ml=i;w.visible=false;g.add(w);
   g.children.forEach(c=>{if(c!==w&&c.userData.box&&c.userData.ml===i)c.userData.ml=-1})}catch(e){console.warn('melee',m.f,e)}},e=>console.warn('melee',m.f,e))).catch(e=>console.warn('melee',m.f,e))})}
 let KNIFE=null;function knifeMesh(){if(KNIFE)return KNIFE;const g=new T.Group();const bl=new T.Mesh(new T.BoxGeometry(.012,.035,.2),new T.MeshStandardMaterial({color:0xc8ccd0,metalness:.9,roughness:.25}));bl.position.z=.13;g.add(bl);
  const hd=new T.Mesh(new T.BoxGeometry(.025,.035,.11),new T.MeshStandardMaterial({color:0x181818,roughness:.8}));g.add(hd);bl.userData.ml=0;hd.userData.ml=0;bl.userData.box=hd.userData.box=1;meleeMeshes(g);g.children.forEach(c=>{if(c.userData.ml>0)c.userData.ml=-1});meleeLoad(g);g.visible=false;scene.add(g);return KNIFE=g}
-function knife(){if(P.dead||P.dn||P.mg||P.knife>0||P.thr>0||P.climb||P.pin)return;P.knife=.5;P.knHit=false;playOnce(P.c,'slash',1.9);{const sd=(MELEE[G.melee|0]||MELEE[0]).snd;if(sd===3){tone(196,190,.45,.22,'triangle');tone(247,240,.4,.16,'triangle');noise(700,.15,.2,'bandpass',0,.8)}else if(sd===2){noise(600,.25,.35,'bandpass',0,1.2);tone(140,90,.2,.15,'sawtooth')}else noise(sd===1?900:2500,.2,.32,'bandpass',0,.8)}}
+function meleeOnly(){return G.mode==='pvp'&&!!G.mr&&G.mr!=='all'}
+function equipMelee(on){if(P.dead||P.mg)return;if(meleeOnly()){on=true;G.melee=G.mr==='fist'?FISTI:0}
+ if(on){if(G.mh&&!meleeOnly())return;G.mh=true;P.relT=0;P.cyc=0;P.burst=0;P.scoped=false;P.aimT=false;try{$('tAim').classList.remove('on')}catch(e){}sRack()}else{if(!G.mh)return;G.mh=false;sRack()}
+ P.guns.forEach(g=>{if(g)g.visible=false});hud(true)}
+function toggleMelee(){if(meleeOnly())return;equipMelee(!G.mh)}
+function cycMelee(d){const L=MELEE.map((m,i)=>i).filter(i=>i===FISTI||i===0||G.mown&&G.mown[i]);if(L.length<2)return;const k=L.indexOf(G.melee|0);G.melee=L[(k+d+L.length)%L.length];hud(true);popTxt('近战：'+MELEE[G.melee].n)}
+function knife(){if(P.dead||P.dn||P.mg||P.knife>0||P.thr>0||P.climb||P.pin)return;P.knife=.5;P.knHit=false;{const fm=(MELEE[G.melee|0]||{}).fist;playOnce(P.c,fm?'punch':'slash',fm?2.2:1.9)}{const sd=(MELEE[G.melee|0]||MELEE[0]).snd;if(sd===3){tone(196,190,.45,.22,'triangle');tone(247,240,.4,.16,'triangle');noise(700,.15,.2,'bandpass',0,.8)}else if(sd===2){noise(600,.25,.35,'bandpass',0,1.2);tone(140,90,.2,.15,'sawtooth')}else noise(sd===1?900:2500,.2,.32,'bandpass',0,.8)}}
 // ---- 进阶动作：翻滚 / 滑铲 / 近战推击（都不无敌）
 const MV={roll:{d:.62,v:7.6,cd:2.5},slide:{d:.85,v:8.4,cd:1.2},push:{t:.42,cd:3,r:2,dmg:20,pvp:10}};
 function mvOK(){return !(P.dead||P.dn||P.mg||P.climb||P.grab||P.pin||P.stun>0||P.wake>0||G.paused||P.zp||P.cy||P.knife>0||P.thr>0)}
@@ -2636,7 +2643,7 @@ function pushHit(){if(!mvOK()||P.roll||P.pushCd>0)return;P.pushT=MV.push.t;P.pus
 
 function mvButtons(){if(!TOUCH)return;const mv=!!P.mvDir&&mvOK()&&!P.air,rb=$('tRoll'),sb=$('tSlide');rb.classList.toggle('show',mv&&!P.slide||!!P.roll);rb.classList.toggle('cd',P.rollCd>0);sb.classList.toggle('show',(mv&&P.sprinting)||!!P.slide);sb.classList.toggle('cd',P.slideCd>0);$('tPush').classList.toggle('cd',P.pushCd>0)}
 function knifeHit(){const M=mods();let any=false;const o=P.pos;const f=v1.set(-Math.sin(P.yaw),0,-Math.cos(P.yaw));
- for(const tg of targetsForMe()){const d=v2.set(tg.pos.x-o.x,0,tg.pos.z-o.z);const L=d.length();const ml=G.melee|0,MW=MELEE[ml]||MELEE[0];if(L>MW.r||L<.01)continue;d.divideScalar(L);if(d.dot(f)<MW.cone)continue;any=true;const dmg=G.mode==='pvp'?55:MW.dmg*(1+.5*M.knife);
+ for(const tg of targetsForMe()){const d=v2.set(tg.pos.x-o.x,0,tg.pos.z-o.z);const L=d.length();const ml=G.melee|0,MW=MELEE[ml]||MELEE[0];if(L>MW.r||L<.01)continue;d.divideScalar(L);if(d.dot(f)<MW.cone)continue;any=true;const dmg=G.mode==='pvp'?(MW.pvp||55):MW.dmg*(1+.5*M.knife);
   if(tg.k==='z'){hpFocus(tg.z);if(isHost())hurtZ(tg.z,dmg,false,d,1.5,NET.me,97);else{tg.z.c.flash=.08;queueHit('z'+tg.z.id,dmg,0,97)}}else{if(tg.H.bot&&isHost())hurtBot(tg.H,dmg,NET.me,0,97);else{tg.H.c.flash=.08;queueHit(tg.H.id,dmg,0,97)}}
   emit(v3.set(tg.pos.x,1.2,tg.pos.z),10,[.55,.03,.02],3,.5)}
  if(any){noise(300,.12,.5);hitMark(false);if(CARD.knife)P.hp=Math.min(M.hp,P.hp+10)}}
@@ -2818,15 +2825,15 @@ function findEnemy(B){let best=null,bd=55;for(const a of actors()){if(a.dead||a.
  if(G.vz&&B.team===0)for(const z of G.zs){if(z.dead)continue;const p=z.c.wrap.position,d=Math.hypot(p.x-B.pos.x,p.z-B.pos.z);if(d<Math.min(bd,30)){bd=d;best={zz:z,id:'z'+z.id,pos:p,c:z.c,get dead(){return z.dead}}}}return best}
 const GOALS=[[0,0],[18,0],[-18,0],[0,18],[0,-18],[32,6],[-32,-6],[6,32],[-6,-32],[10,10],[-10,-10],[0,40],[0,-40],[22,-8],[-22,8]];
 function updBot(B,dt){const ai=B.ai;if(B.dead){B.respT-=dt;if(B.respT<=0)respawnBot(B);return}if(B.zp){zBot(B,dt);return}
- if(B.prot>0)B.prot-=dt;const D=DIFF[diffI];
+ if(B.prot>0)B.prot-=dt;B.hm=meleeOnly()?(G.mr==='fist'?2:1):0;const D=DIFF[diffI];
  ai.scan-=dt;if(ai.scan<=0){ai.scan=.3;const t=findEnemy(B);if(t&&(!ai.tgt||ai.tgt.id!==t.id))ai.react=rand(.35,.75)/D.acc;ai.tgt=t;if(t&&t.me)ai.tgt=meActor()}
  if(ai.tgt&&(ai.tgt.me?P.dead:ai.tgt.dead))ai.tgt=null;
  let mx=0,mz=0,spd=3.9;
  if(ai.tgt){const t=ai.tgt,tp=t.me?P.pos:t.pos;const dx=tp.x-B.pos.x,dz=tp.z-B.pos.z,d=Math.hypot(dx,dz)||1;
   B.yaw+=wrapA(Math.atan2(-dx,-dz)-B.yaw)*Math.min(1,dt*7);B.pitch=Math.atan2(-.25,d);
   ai.strT-=dt;if(ai.strT<=0){ai.strT=rand(.8,2);ai.strafe=Math.random()<.5?-1:1}
-  const fx=dx/d,fz=dz/d,fw=d>22?1:d<7?-.6:0;mx=fx*fw-fz*ai.strafe*.7;mz=fz*fw+fx*ai.strafe*.7;spd=d>22?3.9:2.5;
-  ai.react-=dt;ai.fireCd-=dt;if(ai.react<=0&&ai.fireCd<=0&&!(B.empT>0))botFire(B,t,d)}
+  const fx=dx/d,fz=dz/d,fw=d>22?1:d<7?-.6:0,mo=meleeOnly();if(mo){const f2=d>1.4?1:0;mx=fx*f2-fz*ai.strafe*.25;mz=fz*f2+fx*ai.strafe*.25;spd=4.4}else{mx=fx*fw-fz*ai.strafe*.7;mz=fz*fw+fx*ai.strafe*.7;spd=d>22?3.9:2.5}
+  ai.react-=dt;ai.fireCd-=dt;if(ai.react<=0&&ai.fireCd<=0&&!(B.empT>0)){if(mo)botMelee(B,t,d);else botFire(B,t,d)}}
  else{if(!ai.goal||Math.hypot(ai.goal[0]-B.pos.x,ai.goal[1]-B.pos.z)<2.5){const es=B.team===0?-1:1;ai.goal=G.ffa?pick(GOALS):Math.random()<.35?[es*rand(28,42),rand(-8,8)]:pick(GOALS)}
   const dx=ai.goal[0]-B.pos.x,dz=ai.goal[1]-B.pos.z,d=Math.hypot(dx,dz)||1;mx=dx/d;mz=dz/d;B.yaw+=wrapA(Math.atan2(-mx,-mz)-B.yaw)*Math.min(1,dt*5);B.pitch=0}
  if(ai.detT>0){ai.detT-=dt;const ox=mx;mx+=-mz*ai.det*1.2;mz+=ox*ai.det*1.2}
@@ -2835,6 +2842,8 @@ function updBot(B,dt){const ai=B.ai;if(B.dead){B.respT-=dt;if(B.respT<=0)respawn
  const mv=Math.hypot(B.pos.x-ai.last.x,B.pos.z-ai.last.y)/dt;ai.last.set(B.pos.x,B.pos.z);
  if(ml>1e-3&&mv<spd*.3){ai.stuck+=dt;if(ai.stuck>.5){ai.stuck=0;ai.det=Math.random()<.5?1:-1;ai.detT=rand(.7,1.4);ai.goal=null}}else ai.stuck=Math.max(0,ai.stuck-dt);
  const fwd=-(Math.sin(B.yaw)*mx+Math.cos(B.yaw)*mz);B.a=mv<.3?0:spd>3.5&&fwd>.5?2:fwd<-.3?3:1}
+function botMelee(B,t,d){const ai=B.ai,D=DIFF[diffI];if(d>2.2)return;if(!canSee(B.pos,t)){ai.tgt=null;return}ai.fireCd=G.mr==='fist'?.55:.7;B.hm=G.mr==='fist'?2:1;B.atkT=.3;noise(G.mr==='fist'?300:2500,.15,.18,'bandpass',0,.8);if(Math.random()>.7*D.acc)return;const dmg=(G.mr==='fist'?30:55)*.8;
+ if(t.me)hurtP(dmg,B.pos,B.id,false,B.w);else if(t.bot)hurtBot(t,dmg,B.id,false,B.w);else NET.H.bh.push([t.id,r2(dmg),0,B.id,B.w])}
 function botFire(B,t,d){const W=WP[B.w],D=DIFF[diffI],ai=B.ai;ai.fireCd=(W.rate+(W.cyc||0))*rand(1.5,2.6);
  if(!canSee(B.pos,t)){ai.tgt=null;return}
  const tp=t.me?P.pos:t.pos;const moving=t.me?P.vel.lengthSq()>2:false;
@@ -3012,7 +3021,7 @@ function hostTakeover(){NET.host=true;NET.lagShown=0;NET.lastH=performance.now()
  if(NET.opt&&NET.opt.pub){mmSetPub(true)}
  hudDirty=true;popTxt('房主已离开，你接手成为新房主');say&&say('你成为新房主')}
 // 联机版本检查：版本不一样时天气、女鬼、怪物种类都会对不上，所以旧版本的一方自动刷新到最新版再进房
-const GVER='v179';function verN(v){return parseInt(String(v||'').replace(/\D/g,''))||0}
+const GVER='v180';function verN(v){return parseInt(String(v||'').replace(/\D/g,''))||0}
 function verMismatch(v){if(G.verMsg)return;G.verMsg=1;const newer=verN(v)>verN(GVER);
  if(newer){menuMsg('房主的游戏是新版本，正在为你更新……');lbMsg&&lbMsg('房主的游戏是新版本，正在为你更新……');const room=NET.room;setTimeout(async()=>{try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.href=location.pathname+'?room='+room+'&up='+Date.now()},1200)}
  else{lbMsg&&lbMsg('房主的游戏版本较旧（'+v+'），请房主刷新游戏后再开始');G.verMsg=0}}
@@ -3020,7 +3029,7 @@ function onStart(cfg){if(cfg.mid===G.mid&&(G.state==='play'||G.state==='over'))r
 function onP(s){if(s.m!==G.mid||s.i===NET.me||G.state==='lobby'||G.state==='menu')return;let H=HUM[s.i];
  if(!H){H=makeHuman(s.i,{name:s.n,team:s.t,sk:s.sk,w:s.w,zc:s.zc});H.pos.set(s.x,0,s.z);H.yaw=s.y}else if(s.zc&&H.zp&&s.zc!==H.zc)zRebuild(H,s.zc);
  {const now=performance.now(),dtS=H.snapT?Math.min(.3,Math.max(.03,(now-H.snapT)/1000)):0;if(dtS){const vx=(s.x-H.tgt.x)/dtS,vz=(s.z-H.tgt.z)/dtS;const ok=vx*vx+vz*vz<150;H.vx=ok?vx:0;H.vz=ok?vz:0}H.snapT=now}
- H.tgt.set(s.x,0,s.z);H.tyaw=s.y;H.pitch=s.pt;H.a=s.a;H.w=s.w;H.hp=s.hp;H.cr=!!s.c;H.ty=s.py||0;H.u=s.u??-1;if(!!s.dn!==!!H.dn){H.dn=!!s.dn;if(H.dnTag){H.c.wrap.remove(H.dnTag);H.dnTag=null}if(H.dn){H.dnTag=nameTag('救我！','#ff5a48');H.dnTag.position.y=1.4;H.c.wrap.add(H.dnTag)}}if(H.u>=0&&MGS[H.u]){MGS[H.u].ru=H.id;MGS[H.u].ruT=performance.now()}setDead(H,!!s.d);H.seen=performance.now();
+ H.tgt.set(s.x,0,s.z);H.tyaw=s.y;H.pitch=s.pt;H.a=s.a;H.w=s.w;H.hm=s.hm|0;H.hp=s.hp;H.cr=!!s.c;H.ty=s.py||0;H.u=s.u??-1;if(!!s.dn!==!!H.dn){H.dn=!!s.dn;if(H.dnTag){H.c.wrap.remove(H.dnTag);H.dnTag=null}if(H.dn){H.dnTag=nameTag('救我！','#ff5a48');H.dnTag.position.y=1.4;H.c.wrap.add(H.dnTag)}}if(H.u>=0&&MGS[H.u]){MGS[H.u].ru=H.id;MGS[H.u].ruT=performance.now()}setDead(H,!!s.d);H.seen=performance.now();
  if(s.t!==H.team||s.n!==H.name){H.team=s.t;H.name=s.n;decorate(H)}
  if(isHost()){const r=rost(s.i);r.n=s.n;r.t=s.t}
  if(s.f){for(const f of s.f)remoteShot(f);if(s.f.length&&WP[s.f[0][0]]&&WP[s.f[0][0]].spin)H.spinT=.35}
@@ -3047,7 +3056,7 @@ function netTick(dt){if(!NET.on){NET.out.f.length=NET.out.h.length=NET.out.rq.le
  if(NET.tr&&NET.tr.joined&&!NET.tr.joined()){NET.slow=(NET.slow||0)+1;if(NET.slow%4)return}
  const sp=Math.hypot(P.vel.x,P.vel.z);const back=(-(Math.sin(P.yaw)*P.vel.x+Math.cos(P.yaw)*P.vel.z))<-.3;
  const a=P.roll?5:P.slide?6:P.climb?4:sp<.25?0:back?3:P.c&&P.c.base==='run_gun'?2:1;
- const PS={i:NET.me,n:myName,t:P.team,sk:mySk(),zc:P.zp?P.zc:undefined,x:r2(P.pos.x),z:r2(P.pos.z),y:r2(P.yaw),pt:r2(P.pitch+P.rec),a,w:G.cur,c:P.cr?1:0,py:r2(P.y),u:P.mg?P.mg.i:-1,dn:P.dn?1:0,hp:Math.ceil(P.hp),d:P.dead?1:0,f:NET.out.f.length?NET.out.f.splice(0):undefined,h:NET.out.h.length?NET.out.h.splice(0).map(x=>[x[0],r2(x[1]),x[2],x[3]]):undefined,rq:NET.out.rq.length?NET.out.rq.splice(0):undefined};
+ const PS={i:NET.me,n:myName,t:P.team,sk:mySk(),zc:P.zp?P.zc:undefined,x:r2(P.pos.x),z:r2(P.pos.z),y:r2(P.yaw),pt:r2(P.pitch+P.rec),a,w:G.cur,hm:G.mh?((MELEE[G.melee|0]||{}).fist?2:1):undefined,c:P.cr?1:0,py:r2(P.y),u:P.mg?P.mg.i:-1,dn:P.dn?1:0,hp:Math.ceil(P.hp),d:P.dead?1:0,f:NET.out.f.length?NET.out.f.splice(0):undefined,h:NET.out.h.length?NET.out.h.splice(0).map(x=>[x[0],r2(x[1]),x[2],x[3]]):undefined,rq:NET.out.rq.length?NET.out.rq.splice(0):undefined};
  if(!NET.host)nsend('p',PS);
  if(NET.host){const H={ps:PS,g:{hp:G.hostPause?1:0,w:G.wave,q:G.queue.length+aliveZ(),it:r2(G.inter),sc:G.sc,tl:Math.round(G.tl),sl:G.sl||''}};
   if(G.vz&&G.vzR)H.rd=Math.ceil(G.vzR.hp);
@@ -3250,7 +3259,7 @@ function update(dt){if(G.introT>0)G.introT-=dt;if(P.wake>0){wakeFrame(dt);P.whF=
  if(P.cyc>0)P.cyc-=dt;P.vk=(P.vk||0)*Math.exp(-dt*14);
  updMGs(dt);if(P.mg&&!P.dead){P.guns.forEach(q=>{if(q)q.visible=false});if(!FPV)poseOnMG(P.c,P.mg)}
  {const mgv=!!(P.mg&&!P.dead);const sc=$('scope');sc.style.display=P.scoped||mgv?'':'none';sc.classList.toggle('mgs',mgv);for(const m of MGS){const v=m!==P.mg||!mgv;if(m.g.visible!==v)m.g.visible=v}if(P.scoped||mgv)P.c.wrap.visible=false}
- const g=P.dead||P.mg?null:gunOf(P.guns,G.cur);if(g){P.guns.forEach(q=>{if(q)q.visible=q===g});g.visible=!P.scoped&&!(P.knife>0)&&!(P.thr>0);
+ const g=P.dead||P.mg?null:gunOf(P.guns,G.cur);if(g){P.guns.forEach(q=>{if(q)q.visible=q===g});g.visible=!P.scoped&&!(P.knife>0)&&!(P.thr>0)&&!G.mh;
   const fpv=FPV||P.scoped;g.scale.setScalar(1);g.children.forEach(m=>{if(m.userData.fp)m.visible=fpv});
   // 泵动 / 拉栓 / 换弹 的动作幅度
   const pump=W0.mode==='pump'?Math.sin(Math.PI*cycP):0,bolt=W0.mode==='bolt'?Math.sin(Math.PI*cycP):0,rk=Math.sin(Math.PI*relP);
@@ -3264,7 +3273,7 @@ function update(dt){if(G.introT>0)G.introT-=dt;if(P.wake>0){wakeFrame(dt);P.whF=
     const two=W0.cat!=='pistol'&&fist&&g.userData.lh&&!(low>.05)&&!(rk>0);if(two)L=fistGuard(P.c,g);else fistOff(P.c,'left');
     if(rk>0){const mg=g.localToWorld(new T.Vector3(0,-g.userData.H*.6,g.userData.L*.12));L.lerp(mg,rk)}
     poseHands(P.c,R,L);P.c.wrap.updateMatrixWorld(true);P.c.lqM=fist?(two?2:1):0;if(fist){fistGrip(P.c,g);if(two)fistGuard(P.c,g)}else{fistOff(P.c,'right');gripHand(P.c,'right',cu,1)}}else fistOff(P.c)}
-  else{if(P.climb){const C=P.climb,k=Math.min(1,C.t/C.d);mantleHands(P.c,C.yaw,C.hx,C.hz,C.y1,k>.04&&k<.88?1:0)}if(P.wake>0){}else if(!sprint&&!P.climb&&!P.pin&&!P.roll&&!(P.pushT>0)&&!(relP>0)&&!(low>.05)&&!pump&&holdGun(P.c,g,G.cur,P.yaw,ap)){P.hg=1}else{P.hg=0;fistOff(P.c);if(!(P.wake>0)&&!sprint&&!P.climb&&!P.pin&&!P.roll&&!(P.pushT>0))poseArms(P.c,G.cur,P.yaw,ap,low,Math.max(relP>0?relP:0,pump?pump*.5:0));const hp=boneW(P.c,'mixamorigrighthand',v4);if(hp)g.position.copy(hp);else g.position.set(P.pos.x,1.3,P.pos.z);g.lookAt(v3.copy(camera.position).addScaledVector(camF,40))}
+  else{if(P.climb){const C=P.climb,k=Math.min(1,C.t/C.d);mantleHands(P.c,C.yaw,C.hx,C.hz,C.y1,k>.04&&k<.88?1:0)}if(P.wake>0){}else if(!sprint&&!P.climb&&!P.pin&&!P.roll&&!(P.pushT>0)&&!(relP>0)&&!(low>.05)&&!pump&&!G.mh&&holdGun(P.c,g,G.cur,P.yaw,ap)){P.hg=1}else{P.hg=0;fistOff(P.c);if(!(P.wake>0)&&!sprint&&!P.climb&&!P.pin&&!P.roll&&!(P.pushT>0))poseArms(P.c,G.cur,P.yaw,ap,low,Math.max(relP>0?relP:0,pump?pump*.5:0));const hp=boneW(P.c,'mixamorigrighthand',v4);if(hp)g.position.copy(hp);else g.position.set(P.pos.x,1.3,P.pos.z);g.lookAt(v3.copy(camera.position).addScaledVector(camF,40))}
    if(relP>0)relAnim(g,W0,rk*.85);g.rotateX(-P.vk*2);if(!P.hg&&!sprint&&!P.climb&&!P.pin&&!(relP>0)&&!(low>.05)&&!(P.wake>0)&&W0.cat!=='pistol')leftOnGun(P.c,g)}}
  if(P.fireCd>0)P.fireCd-=dt;
  if(P.relT>0){P.relT-=dt;if(P.relT<=0){P.relT=0;finishReload()}}
@@ -3276,11 +3285,14 @@ function update(dt){if(G.introT>0)G.introT-=dt;if(P.wake>0){wakeFrame(dt);P.whF=
  if(P.dn){if(!(G.evac&&G.cy[String(NET.me)]!=null))P.dnT-=dt;if(P.selfRev>0){P.selfRev-=dt;if(P.selfRev<=0)reviveMe()}else if(P.dnT<=0)bleedOut();if(P.dn)$('msg').textContent='倒地了！'+(P.selfRev>0?'自救中…':'等待队友救援 '+Math.ceil(P.dnT)+' 秒')+'（只能用手枪）'}
  else if($('msg').textContent.startsWith('倒地'))$('msg').textContent='';
  {const dn=!P.dead&&!P.dn?nearDowned():null;if(dn&&(IN.k.KeyE||IN.use)){P.revT=(P.revT||0)+dt*mods().rev;if(P.revT>=3){P.revT=0;nsend('rv',{v:dn.id,by:NET.me});missionEv('rv');addXP(60);popTxt('救起了 '+dn.name)}}else P.revT=0}
- if(P.knife>0){const t0=P.knife;P.knife-=dt;if(t0>.3&&P.knife<=.3)knifeHit();if((MELEE[G.melee|0]||{}).hits===3&&(t0>.42&&P.knife<=.42||t0>.16&&P.knife<=.16))knifeHit();const kn=knifeMesh();kn.children.forEach(o=>{if(o.userData.ml!=null)o.visible=o.userData.ml===(G.melee|0)});kn.visible=P.knife>0&&!P.dead;if(kn.visible){const k=1-P.knife/.5;
+ if(meleeOnly()&&(!G.mh||(G.melee|0)!==(G.mr==='fist'?FISTI:0))){G.mh=true;G.melee=G.mr==='fist'?FISTI:0;P.guns.forEach(g=>{if(g)g.visible=false})}
+ {const mm=MELEE[G.melee|0]||MELEE[0];const held=G.mh&&!mm.fist&&!P.dead&&!(P.thr>0)&&!P.climb&&!P.mg;
+  if(P.knife>0){const t0=P.knife;P.knife-=dt;if(t0>.3&&P.knife<=.3)knifeHit();if(mm.hits===3&&(t0>.42&&P.knife<=.42||t0>.16&&P.knife<=.16))knifeHit()}
+  if((P.knife>0&&!mm.fist||held)&&!P.dead){const kn=knifeMesh();kn.children.forEach(o=>{if(o.userData.ml!=null)o.visible=o.userData.ml===(G.melee|0)});kn.visible=true;const k=P.knife>0?1-P.knife/.5:0;
    if(FPV)meleeFP(P.c,kn,k)
-   else meleeInHand(P.c,kn)}}
- else if(KNIFE)KNIFE.visible=false;
- {const km=P.knife>0&&KNIFE&&KNIFE.visible;P.c.fpK=km&&FPV;const gv=km?KNIFE:gunOf(P.guns,G.cur);const md=P.dead||P.thr>0||P.wake>0||!(gv&&gv.visible)?0:km?3:(P.c.lqM||0);liqFrame(P.c,md,gv,dt,true);P.c.lqM=0}
+   else meleeInHand(P.c,kn)}
+  else if(KNIFE)KNIFE.visible=false}
+ {const km=(P.knife>0||G.mh)&&KNIFE&&KNIFE.visible;P.c.fpK=km&&FPV;const gv=km?KNIFE:gunOf(P.guns,G.cur);const md=P.dead||P.thr>0||P.wake>0||!(gv&&gv.visible)?0:km?3:(P.c.lqM||0);liqFrame(P.c,md,gv,dt,true);P.c.lqM=0}
  if(P.thr>0)P.thr-=dt;
  updBox(dt);updPaP(dt);updPU(dt);updThrows(dt);gadUpd(dt);
  if(P.papT>0){P.guns.forEach(g=>{if(g)g.visible=false})}
@@ -3321,8 +3333,9 @@ function hud(force){hudDirty=false;if(!G.ws)return;const i=G.cur,s=G.ws[i];
  hset('hTeam',G.ffa?'<span style="color:#ffb060">钢铁乱斗 · 人人皆敌</span>':`<span style="color:${TEAM_CSS[P.team]}">你在${TEAM_N[P.team]}</span>`);
  hset('hCash','$'+G.cash);hset('hScore',G.score);
  const MH=mods().hp;hset('hpT',Math.ceil(P.hp)+(MH>100?' / '+MH:''));$('hpf').style.width=(100*P.hp/MH)+'%';$('hpf').style.background=P.dn?'#ff2a10':'';hset('arT',Math.ceil(P.ar));$('arf').style.width=P.ar+'%';
+ if(G.mh){const mm=MELEE[G.melee|0]||MELEE[0];hset('wname',mm.n+' <span style="opacity:.6;font-size:12px">近战</span>');hset('ammo','∞');hset('slots',G.slots.map((j,k)=>j<0?'':`<span class="own">${k+1} ${WP[j].n}</span>`).join('')+'<span class="own cur">4 '+mm.n+'</span>'+thrHud());if(!$('board').classList.contains('hid'))renderBoard();return}
  hset('wname',(s.pap?'强化'+(s.pap>1?s.pap:'')+'·':'')+WP[i].n+(s.lv>1?' Lv.'+s.lv:'')+' <span style="opacity:.6;font-size:12px">'+MODEN[WP[i].mode]+'</span>');hset('ammo',s.mag+' <small>/ '+(s.res===Infinity?'∞':s.res)+'</small>');
- hset('slots',G.slots.map((j,k)=>j<0?'':`<span class="own ${k===G.slot?'cur':''}">${k+1} ${WP[j].n}</span>`).join('')+thrHud());
+ hset('slots',G.slots.map((j,k)=>j<0?'':`<span class="own ${k===G.slot?'cur':''}">${k+1} ${WP[j].n}</span>`).join('')+'<span class="own">4 '+(MELEE[G.melee|0]||MELEE[0]).n+'</span>'+thrHud());
  if(!$('board').classList.contains('hid'))renderBoard()}
 
 // ---------- 排行榜 ----------
@@ -3351,7 +3364,7 @@ function renderShop(){$('shopCash').textContent='资金 $'+G.cash;const gr=$('sh
    if(DROPAMMO(w)){const b=document.createElement('button');b.className='btn g';b.textContent='弹药：打怪掉落';b.disabled=true;d.appendChild(b)}else if(w.res!==Infinity)mk('补满弹药',wc(w.ammoP),()=>{s.res=wStat(i).res;s.mag=wStat(i).mag},s.res>=st.res&&s.mag>=st.mag)}
   gr.appendChild(d)});
  const mh=mods().hp;const it=[...(G.evac?[['止痛药','+1 粒：按 M 吃下，3 秒内回复 50 生命（最多 4）',200,()=>P.pill++,P.pill>=4],['急救药剂','+1 支：倒地时按 M 喝下，自己站起来（最多 2）',600,()=>P.stim++,P.stim>=2]]:[]),['医疗包','恢复 60 点生命',150,()=>P.hp=Math.min(mh,P.hp+60),P.hp>=mh],['防弹护甲','护甲补满 100，吸收 60% 伤害',300,()=>P.ar=100,P.ar>=100],
-  ['消防斧','近战换成消防斧：伤害 ×3、范围更大，一斧扫一片',800,()=>G.melee=1,G.melee===1],['长矛','近战换成长矛：攻击距离最远，正前方一刺',700,()=>G.melee=4,G.melee===4],['吉他','近战换成吉他：抡起来砸，带响声',600,()=>G.melee=5,G.melee===5],['钉子球棒','近战换成钉子球棒：伤害 ×2，扫一小片',1200,()=>G.melee=3,G.melee===3],['锯片球棒','近战换成锯片球棒：一次连砍三下，贴身清尸最快',2200,()=>G.melee=2,G.melee===2],['手雷','+1 颗（最多 4）',250,()=>THR.inv.nade++,THR.inv.nade>=4],['燃烧瓶','+1 个（最多 3）',300,()=>THR.inv.molo++,THR.inv.molo>=3],['哔哔炸弹','+1 个，引开丧尸后爆炸（最多 2）',400,()=>THR.inv.pipe++,THR.inv.pipe>=2],['跟随无人机','+1 架：肩后自动射击，120 发打完或被打坏就自毁（每人同时 1 架）',900,()=>{THR.inv.drone++;THR.sel='drone';cycleSel()},false],['炮台球','+1 个：丢出去变自动机枪，200 发打完或被打坏就自毁（每人同时 1 座）',1100,()=>{THR.inv.turret++;THR.sel='turret';cycleSel()},false],['机甲炮台','+1 台：三脚战斗机甲，伤害 55/发、1000 血、350 发、射程更远（每人同时 1 台，可和炮台球同时放）',2600,()=>{THR.inv.hturret++;THR.sel='hturret';cycleSel()},false],['便携重机枪','+1 挺：丢出去落地展开成可以操作的重机枪，可以架在商场二楼往下扫（500 发、每人同时 1 挺）',1200,()=>{THR.inv.pmg++;THR.sel='pmg';cycleSel()},false],['能量盾','+1 个：丢出去立起透明护盾墙，挡住丧尸',500,()=>{THR.inv.shield++;THR.sel='shield';cycleSel()},false],['EMP 脉冲手雷','+1 颗：对丧尸只能短暂麻痹；对战时让敌方机体瞄准和 HUD 失灵 3 秒',400,()=>{THR.inv.emp++;THR.sel='emp';cycleSel()},false],['自爆诱饵','+1 个：丢出全息分身吸引丧尸，6 秒后爆炸',600,()=>{THR.inv.decoy++;THR.sel='decoy';cycleSel()},false],['纳米修复场','+1 个：12 秒内圈内队友持续回血',800,()=>{THR.inv.repair++;THR.sel='repair';cycleSel()},false],['感应雷网','+1 组：插下 3 根桩拉出激光绊线，电击并减速丧尸',700,()=>{THR.inv.trip++;THR.sel='trip';cycleSel()},false],['磁力钩爪','永久装备：射向墙或楼顶把自己拉上去，冷却 8 秒（U）',1800,()=>{G.gad.grap=1;gadBtns()},!!(G.gad&&G.gad.grap)],['过载冲刺','永久装备：短距离超速冲撞，撞飞普通丧尸，冷却 15 秒（Y）',1600,()=>{G.gad.dash=1;gadBtns()},!!(G.gad&&G.gad.dash)],['夜视扫描升级','永久装备：开夜视时标出墙后丧尸 5 秒',1200,()=>{G.gad.nvs=1},!!(G.gad&&G.gad.nvs)],['手臂激光','永久装备：发射穿透激光 2 秒，冷却 6 秒（K）',2500,()=>{G.gad.laser=1;gadBtns()},!!(G.gad&&G.gad.laser)],['声波翼','永久装备：前方扇形内敌人定身 3 秒，冷却 20 秒（J）',2000,()=>{G.gad.sonic=1;gadBtns()},!!(G.gad&&G.gad.sonic)]];
+  ['消防斧','近战换成消防斧：伤害 ×3、范围更大，一斧扫一片',800,()=>{G.melee=1;G.mown[1]=1;},G.melee===1],['长矛','近战换成长矛：攻击距离最远，正前方一刺',700,()=>{G.melee=4;G.mown[4]=1;},G.melee===4],['吉他','近战换成吉他：抡起来砸，带响声',600,()=>{G.melee=5;G.mown[5]=1;},G.melee===5],['钉子球棒','近战换成钉子球棒：伤害 ×2，扫一小片',1200,()=>{G.melee=3;G.mown[3]=1;},G.melee===3],['锯片球棒','近战换成锯片球棒：一次连砍三下，贴身清尸最快',2200,()=>{G.melee=2;G.mown[2]=1;},G.melee===2],['手雷','+1 颗（最多 4）',250,()=>THR.inv.nade++,THR.inv.nade>=4],['燃烧瓶','+1 个（最多 3）',300,()=>THR.inv.molo++,THR.inv.molo>=3],['哔哔炸弹','+1 个，引开丧尸后爆炸（最多 2）',400,()=>THR.inv.pipe++,THR.inv.pipe>=2],['跟随无人机','+1 架：肩后自动射击，120 发打完或被打坏就自毁（每人同时 1 架）',900,()=>{THR.inv.drone++;THR.sel='drone';cycleSel()},false],['炮台球','+1 个：丢出去变自动机枪，200 发打完或被打坏就自毁（每人同时 1 座）',1100,()=>{THR.inv.turret++;THR.sel='turret';cycleSel()},false],['机甲炮台','+1 台：三脚战斗机甲，伤害 55/发、1000 血、350 发、射程更远（每人同时 1 台，可和炮台球同时放）',2600,()=>{THR.inv.hturret++;THR.sel='hturret';cycleSel()},false],['便携重机枪','+1 挺：丢出去落地展开成可以操作的重机枪，可以架在商场二楼往下扫（500 发、每人同时 1 挺）',1200,()=>{THR.inv.pmg++;THR.sel='pmg';cycleSel()},false],['能量盾','+1 个：丢出去立起透明护盾墙，挡住丧尸',500,()=>{THR.inv.shield++;THR.sel='shield';cycleSel()},false],['EMP 脉冲手雷','+1 颗：对丧尸只能短暂麻痹；对战时让敌方机体瞄准和 HUD 失灵 3 秒',400,()=>{THR.inv.emp++;THR.sel='emp';cycleSel()},false],['自爆诱饵','+1 个：丢出全息分身吸引丧尸，6 秒后爆炸',600,()=>{THR.inv.decoy++;THR.sel='decoy';cycleSel()},false],['纳米修复场','+1 个：12 秒内圈内队友持续回血',800,()=>{THR.inv.repair++;THR.sel='repair';cycleSel()},false],['感应雷网','+1 组：插下 3 根桩拉出激光绊线，电击并减速丧尸',700,()=>{THR.inv.trip++;THR.sel='trip';cycleSel()},false],['磁力钩爪','永久装备：射向墙或楼顶把自己拉上去，冷却 8 秒（U）',1800,()=>{G.gad.grap=1;gadBtns()},!!(G.gad&&G.gad.grap)],['过载冲刺','永久装备：短距离超速冲撞，撞飞普通丧尸，冷却 15 秒（Y）',1600,()=>{G.gad.dash=1;gadBtns()},!!(G.gad&&G.gad.dash)],['夜视扫描升级','永久装备：开夜视时标出墙后丧尸 5 秒',1200,()=>{G.gad.nvs=1},!!(G.gad&&G.gad.nvs)],['手臂激光','永久装备：发射穿透激光 2 秒，冷却 6 秒（K）',2500,()=>{G.gad.laser=1;gadBtns()},!!(G.gad&&G.gad.laser)],['声波翼','永久装备：前方扇形内敌人定身 3 秒，冷却 20 秒（J）',2000,()=>{G.gad.sonic=1;gadBtns()},!!(G.gad&&G.gad.sonic)]];
  for(const [n,ds,c0,fn,dis] of it){const c=cost(c0);const d=document.createElement('div');d.className='card';d.innerHTML=`<h3>${n}</h3><p>${ds}</p>`;const b=document.createElement('button');b.className='btn';b.textContent='购买 $'+c;b.disabled=dis||G.cash<c;b.onclick=()=>{if(buy(c)){fn();renderShop();hud()}};d.appendChild(b);gr.appendChild(d)}}
 $('bShopClose').onclick=$('bShopX').onclick=()=>{closeShop();if(!TOUCH)lock()};
 // 手机：关闭按钮直接用触摸结束触发（不依赖 click），点商店外面的暗处也会关
@@ -3439,7 +3452,7 @@ function showMenu0(){$('menu').classList.remove('hid');setTimeout(i18nApply,0);t
  chips($('gyroRow'),['开','关'],GYRO?0:1,i=>{GYRO=!i;LS.set('scqh-gyro',GYRO?'1':'0');if(GYRO){gyroInit();gyroTest()}showMenu()});if(GYRO&&TOUCH){const b=document.createElement('button');b.className='chip';b.textContent=GYT[LANG==='zh'?'zh':'en'].btn;b.onclick=gyroTest;$('gyroRow').appendChild(b)}document.querySelectorAll('.tOnly').forEach(e=>e.style.display=TOUCH?'':'none');chips($('aaRow'),['开','关'],AA?0:1,i=>{AA=!i;LS.set('scqh-aa',AA?'1':'0');showMenu()});$('aaWrap').style.display=TOUCH?'':'none';document.querySelector('.aaL').style.display=TOUCH?'':'none';
  {const L=WP.map((w,i)=>i).filter(i=>WP[i].cat!=='pistol'&&!WP[i].box);const cur=pvpPrimary();const zmb=(modeS==='vz'||modeS==='pvp')&&vzSide===1;const el=$('pvpWRow');el.style.display=!coopM(modeS)&&!zmb?'':'none';el.innerHTML='';if(!coopM(modeS)&&!zmb){el.innerHTML='<div class="lbl" style="width:100%">对战主武器</div>';L.forEach(i=>{const w=WP[i];const b=document.createElement('div');b.className='chip'+(i===cur?' sel':'');b.textContent=w.n;b.onclick=()=>{LS.set('scqh-pvpw',w.id);showMenu()};el.appendChild(b)})}}
  {const L=mapChoices();chips($('mapRow'),L.map(mapLabel),Math.max(0,L.indexOf(evMap)),i=>{evMap=L[i];LS.set('scqh-evmap',evMap);showMenu()});$('mapWrap').style.display=modeS==='evac'?'':'none'}
- chips($('aiRow'),['开','关'],aiS?0:1,i=>{aiS=!i;LS.set('scqh-ai',aiS?'1':'0');showMenu()});$('aiWrap').style.display=!coopM(modeS)?'':'none';
+ chips($('aiRow'),['开','关'],aiS?0:1,i=>{aiS=!i;LS.set('scqh-ai',aiS?'1':'0');showMenu()});$('aiWrap').style.display=!coopM(modeS)?'':'none';chips($('mrRow'),MR_N,MR_K.indexOf(mrS),i=>{mrS=MR_K[i];LS.set('scqh-mr',mrS);showMenu()});$('mrWrap').style.display=modeS==='pvp'||modeS==='ffa'?'':'none';
  const best=+(LS.get('scqh-best')||0);$('best').textContent=best?'打丧尸最佳：清除 '+best+' 波':'';
  $('helpTxt').innerHTML=(TOUCH?'左半屏拖动 = 移动（推到底冲刺）　右半屏拖动 = 转视角　按住「开火」可边打边瞄（辅助瞄准可在主菜单关闭）　「跳」「蹲」「上枪」按钮在右边':
   'WASD 移动　Shift 冲刺　左键开火　右键瞄准/开镜　R 换弹　1-3/滚轮 换枪　F 刀　G 投掷　H 换投掷物　E 使用/救人　V 视角　空格 跳/攀爬　C 蹲　B 商店　X 部署工事　Tab 排行榜')+
@@ -3465,20 +3478,21 @@ function layReset(){LAY={};LS.set(LAYK,'{}');layApply();layEls().forEach(e=>{e.s
  for(const ev of['touchend','mouseup','touchcancel'])window.addEventListener(ev,up,true);
  $('laySz').addEventListener('input',()=>{if(!laySel)return;const r=laySel.getBoundingClientRect();const q=LAY[laySel.id]||[(r.left+r.width/2)/innerWidth,(r.top+r.height/2)/innerHeight,1];q[2]=$('laySz').value/100;LAY[laySel.id]=q;layApply();laySel.style.display=''});
  setTimeout(layApply,0)})();
+const MR_K=['all','knife','fist'],MR_N=['全部武器','只能用刀','只能用拳头'];let mrS=MR_K.includes(LS.get('scqh-mr'))?LS.get('scqh-mr'):'all';
 function coopM(m){return m==='z'||m==='evac'}
 function mapChoices(){return ['rand',...MAPIDS]}function mapLabel(m){return m==='rand'?(LANG==='en'?'🎲 Random':'🎲 随机'):((MAPS[m]&&MAPS[m].name)||m).split('·')[0]}
 let evMap=LS.get('scqh-evmap')||'rand';
 function startSolo(){myName=($('nm').value||'').trim().slice(0,8)||myName;LS.set('scqh-name',myName);netLeave();audioInit();fullscreen();
- beginMatch({mid:'s'+Date.now().toString(36),seed:Math.floor(Math.random()*1e9),map:modeS==='evac'&&MAPS[evMap]?(G.rep=1,evMap):pickSolo(),ml:null,rep:G.rep,mode:modeS,diff:diffI,ai:!coopM(modeS)?true:aiS,teams:{me:modeS==='ffa'?10:(modeS==='vz'||modeS==='pvp')?vzSide:0}})}
+ beginMatch({mid:'s'+Date.now().toString(36),seed:Math.floor(Math.random()*1e9),map:modeS==='evac'&&MAPS[evMap]?(G.rep=1,evMap):pickSolo(),ml:null,rep:G.rep,mode:modeS,diff:diffI,mr:modeS==='pvp'||modeS==='ffa'?mrS:'all',ai:!coopM(modeS)?true:aiS,teams:{me:modeS==='ffa'?10:(modeS==='vz'||modeS==='pvp')?vzSide:0}})}
 function fullscreen(){if(!TOUCH)return;try{const de=document.documentElement;const r=(de.requestFullscreen||de.webkitRequestFullscreen).call(de);r&&r.then&&r.then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{})}catch(e){}}
 function showLobby(){G.state='lobby';$('menu').classList.add('hid');$('over').classList.add('hid');$('lobby').classList.remove('hid');lobbyRender()}
 function lbMsg(t){$('lbMsg').textContent=t||''}
 function lobbyRender(){if(G.state!=='lobby')return;const o=NET.opt;$('lbRoom').textContent=NET.room;const link=location.origin+location.pathname+'?room='+NET.room;$('lbLink').textContent=link;
- $('lbOpt').textContent=MODE_N[o.mode]+' · '+(coopM(o.mode)?'难度按人数自动':DIFF[Math.min(2,o.diff)].n)+(!coopM(o.mode)?' · 电脑补位'+(o.ai?'开':'关'):'')+' · 地图：'+mapLabel(o.map||'rand');
+ $('lbOpt').textContent=MODE_N[o.mode]+' · '+(coopM(o.mode)?'难度按人数自动':DIFF[Math.min(2,o.diff)].n)+(!coopM(o.mode)?' · 电脑补位'+(o.ai?'开':'关'):'')+' · 地图：'+mapLabel(o.map||'rand')+(o.mr&&o.mr!=='all'&&(o.mode==='pvp'||o.mode==='ffa')?' · '+MR_N[MR_K.indexOf(o.mr)]:'');
  $('lbHostOpt').style.display=NET.host?'':'none';
  if(NET.host){const upd=()=>{nsend('opt',Object.assign({},NET.opt));lobbyRender()};
   chips($('lbModeRow'),MODE_L.map(m=>MODE_N[m[0]]),MODE_L.findIndex(m=>m[0]===o.mode),i=>{o.mode=MODE_L[i][0];upd()});chips($('lbDiffRow'),DIFF.slice(0,3).map(d=>d.n),Math.min(2,o.diff),i=>{o.diff=i;upd()});$('lbDiffRow').style.display=coopM(o.mode)?'none':'';
-  chips($('lbAiRow'),['电脑补位：开','电脑补位：关'],o.ai?0:1,i=>{o.ai=!i;upd()});$('lbAiRow').style.display=!coopM(o.mode)?'':'none';
+  chips($('lbAiRow'),['电脑补位：开','电脑补位：关'],o.ai?0:1,i=>{o.ai=!i;upd()});$('lbAiRow').style.display=!coopM(o.mode)?'':'none';chips($('lbMrRow'),MR_N,Math.max(0,MR_K.indexOf(o.mr||'all')),i=>{o.mr=MR_K[i];upd()});$('lbMrRow').style.display=o.mode==='pvp'||o.mode==='ffa'?'':'none';
   {const L=mapChoices();chips($('lbMapRow'),L.map(mapLabel),Math.max(0,L.indexOf(o.map||'rand')),i=>{o.map=L[i];upd()})}
   if(!NET.started)chips($('lbPubRow'),['私人房间（只限房号）','公开（匹配的人可进）'],MM.pub?1:0,i=>{mmSetPub(!!i)})}
  const L=NET.list.length?NET.list:[myPres()];
@@ -3486,7 +3500,7 @@ function lobbyRender(){if(G.state!=='lobby')return;const o=NET.opt;$('lbRoom').t
  $('bTeam').style.display=o.mode==='pvp'||o.mode==='vz'?'':'none';$('bLbStart').style.display=NET.host?'':'none'}
 function hostStart(){if(!NET.host)return;const o=NET.opt;const teams={};const L=NET.list.length?NET.list:[myPres()];const cnt=[0,0];
  let fi=10;for(const p of L.slice(0,MAXP)){if(o.mode==='ffa'){teams[p.id]=fi++;continue}const zt=o.mode==='pvp'||o.mode==='vz';let t=zt?(p.team|0):0;if(zt&&cnt[t]>=TEAM_MAX)t=1-t;cnt[t]++;teams[p.id]=t}
- const cfg={ver:GVER,mid:'m'+Date.now().toString(36),seed:Math.floor(Math.random()*1e9),map:o.map&&MAPS[o.map]?(G.rep=1,o.map):pickSolo(),ml:null,rep:G.rep,mode:o.mode,diff:o.diff,ai:o.ai,teams};NET.started=true;G.mid=cfg.mid;nsend('start',cfg);beginMatch(cfg)}
+ const cfg={ver:GVER,mid:'m'+Date.now().toString(36),seed:Math.floor(Math.random()*1e9),map:o.map&&MAPS[o.map]?(G.rep=1,o.map):pickSolo(),ml:null,rep:G.rep,mode:o.mode,diff:o.diff,mr:o.mode==='pvp'||o.mode==='ffa'?(o.mr||'all'):'all',ai:o.ai,teams};NET.started=true;G.mid=cfg.mid;nsend('start',cfg);beginMatch(cfg)}
 $('bSolo').onclick=startSolo;
 $('bRot').onclick=()=>{fullscreen();setTimeout(chkRot,600)};
 function chkRot(){const need=TOUCH&&(G.state==='play'||G.state==='lobby')&&innerHeight>innerWidth*1.05;$('rot').style.display=need?'flex':'none'}
@@ -3538,9 +3552,9 @@ addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT'){if(e.key
  if(BLD.on&&/^Digit[1-7]$/.test(e.code)){BLD.sel=BK[+e.code.slice(5)-1];sClick();return}if(e.code==='KeyZ'&&G.mode==='z'){c4Det();return}if(e.code==='KeyX'&&G.mode==='z'){bldSet(!BLD.on);return}
  if(e.code==='Space'){e.preventDefault();if(P.mg)dismount();else doJump()}
  if(e.code==='KeyC'||e.code==='ControlLeft')toggleCrouch();
- if(e.code==='KeyE')doUse();if(e.code==='KeyG')throwIt();if(e.code==='KeyH'||e.code==='KeyT')cycleThr();if(e.code==='KeyF')knife();if(e.code==='KeyX')startRoll();if(e.code==='KeyB')pushHit();if(e.code==='KeyL')toggleLamp();if(e.code==='KeyN')toggleNVG();
+ if(e.code==='KeyE')doUse();if(e.code==='KeyG')throwIt();if(e.code==='KeyH'||e.code==='KeyT')cycleThr();if(e.code==='KeyF')toggleMelee();if(e.code==='KeyO')cycMelee(1);if(e.code==='KeyX')startRoll();if(e.code==='KeyB')pushHit();if(e.code==='KeyL')toggleLamp();if(e.code==='KeyN')toggleNVG();
  if(e.code==='KeyR')reload();if(e.code==='KeyV')setView(VIEW==='fp'?'tp':'fp');if(P.dead&&P.zp&&/^Digit[1-4]$/.test(e.code)){zcSel=ZCK[+e.code.slice(5)-1];LS.set('scqh-zcls',zcSel);popTxt('下一条命：'+zcName(zcSel));pvpPick(true)}else if(P.dead&&G.mode==='pvp'&&/^Digit[1-9]$/.test(e.code)){const L=WP.filter(w=>w.cat!=='pistol'&&!w.box);const w=L[+e.code.slice(5)-1];if(w){LS.set('scqh-pvpw',w.id);popTxt('下一条命：'+w.n)}}
- else if(/^Digit[1-3]$/.test(e.code))equipSlot(+e.code.slice(5)-1);if(e.code==='KeyK'){gadLaser()}else if(e.code==='KeyJ'){gadSonic()}else if(e.code==='KeyU'){gadGrapple()}else if(e.code==='KeyY'){gadDash()}else if(e.code==='KeyQ'){const k=G.slots.indexOf(G.last);if(k>=0)equipSlot(k)}
+ else if(e.code==='Digit4')equipMelee(true);else if(/^Digit[1-3]$/.test(e.code))equipSlot(+e.code.slice(5)-1);if(e.code==='KeyK'){gadLaser()}else if(e.code==='KeyJ'){gadSonic()}else if(e.code==='KeyU'){gadGrapple()}else if(e.code==='KeyY'){gadDash()}else if(e.code==='KeyQ'){const k=G.slots.indexOf(G.last);if(k>=0)equipSlot(k)}
  if(e.code==='KeyB'&&G.mode==='z'){if(G.shop){closeShop();lock()}else openShop()}});
 addEventListener('keyup',e=>{IN.k[e.code]=false;if(e.code==='Tab')showBoard(false)});
 addEventListener('blur',()=>{IN.k={};IN.fire=false});
@@ -3555,7 +3569,7 @@ tBtn('tAim',(t,e)=>{P.aimT=!P.aimT;e.classList.toggle('on',P.aimT)});
 tBtn('tRel',()=>reload());
 tBtn('tSw',()=>cycleSlot(1));
 tBtn('tPause',()=>pause(true));
-tBtn('tJump',()=>{if(P.mg)dismount();else doJump()});tBtn('tCrouch',()=>toggleCrouch());tBtn('tMG',()=>{IN.use=true;doUse()},()=>{IN.use=false});tBtn('tThr',()=>throwIt());tBtn('tLas',()=>gadLaser());tBtn('tSon',()=>gadSonic());tBtn('tGrp',()=>gadGrapple());tBtn('tDash',()=>gadDash());tBtn('tThrS',()=>cycleThr());tBtn('tKnife',()=>knife());tBtn('tRoll',()=>startRoll());tBtn('tSlide',()=>startSlide());tBtn('tPush',()=>pushHit());
+tBtn('tJump',()=>{if(P.mg)dismount();else doJump()});tBtn('tCrouch',()=>toggleCrouch());tBtn('tMG',()=>{IN.use=true;doUse()},()=>{IN.use=false});tBtn('tThr',()=>throwIt());tBtn('tLas',()=>gadLaser());tBtn('tSon',()=>gadSonic());tBtn('tGrp',()=>gadGrapple());tBtn('tDash',()=>gadDash());tBtn('tThrS',()=>cycleThr());{let kt=0;tBtn('tKnife',()=>{kt=performance.now()},()=>{if(performance.now()-kt>500)cycMelee(1);else toggleMelee()})}tBtn('tRoll',()=>startRoll());tBtn('tSlide',()=>startSlide());tBtn('tPush',()=>pushHit());
 tBtn('tView',()=>setView(VIEW==='fp'?'tp':'fp'));tBtn('tLamp',()=>toggleLamp());tBtn('tNVG',()=>toggleNVG());tBtn('tBuild',()=>bldSet(!BLD.on));tBtn('tDet',()=>c4Det());
 {const bb=$('bbar');const pickB=e=>{const t=e.target.closest&&e.target.closest('.bi');if(!t)return;e.preventDefault();e.stopPropagation();const i=t.dataset.i;if(i==='x')bldSet(false);else{BLD.sel=+i;bldBar();sClick()}};bb.addEventListener('touchstart',pickB,{passive:false});bb.addEventListener('mousedown',pickB)}
 tBtn('tBoard',()=>showBoard($('board').classList.contains('hid')));
