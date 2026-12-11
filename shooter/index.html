@@ -1698,7 +1698,7 @@ function placeGun(g,c,yaw,pitch){const hp=boneW(c,'mixamorigrighthand',v4);if(hp
 function updHumans(dt){const now=performance.now();
  for(const id in HUM){const H=HUM[id];
   if(!H.bot&&now-H.seen>8000){removeHuman(id);continue}
-  if(!(H.bot&&isHost())){const ex=Math.min(.18,(now-(H.snapT||0))/1000),gx=H.tgt.x+(H.vx||0)*ex,gz=H.tgt.z+(H.vz||0)*ex;if(H.pos.distanceToSquared(H.tgt)>16)H.pos.copy(H.tgt);else{const k=Math.min(1,dt*12);H.pos.x+=(gx-H.pos.x)*k;H.pos.z+=(gz-H.pos.z)*k}H.yaw+=wrapA(H.tyaw-H.yaw)*Math.min(1,dt*14)}
+  if(!(H.bot&&isHost())){const ex=Math.min(.18,(now-(H.snapT||0))/1000),gx=H.tgt.x+(H.vx||0)*ex,gz=H.tgt.z+(H.vz||0)*ex;const hx=H.pos.x-H.tgt.x,hz=H.pos.z-H.tgt.z;if(hx*hx+hz*hz>16){H.pos.x=H.tgt.x;H.pos.z=H.tgt.z}else{const k=Math.min(1,dt*12);H.pos.x+=(gx-H.pos.x)*k;H.pos.z+=(gz-H.pos.z)*k}H.yaw+=wrapA(H.tyaw-H.yaw)*Math.min(1,dt*14)}
   H.c.wrap.rotation.y=H.yaw+Math.PI;H.pos.y+=((H.ty||0)-H.pos.y)*Math.min(1,dt*14);const onMG=H.u>=0&&MGS[H.u]&&!H.dead;
   if(H.a===4&&!H.clb){H.clb=1;H.cly0=H.pos.y;H.clx=H.pos.x-Math.sin(H.yaw)*.5;H.clz=H.pos.z-Math.cos(H.yaw)*.5}else if(H.a!==4&&H.clb){H.clb=0}if(H.clb)setBase(H.c,'crouch',.8);if(H.a!==H.la){if(H.a===5&&H.c.act.roll)playOnce(H.c,'roll',H.c.act.roll.getClip().duration/.74);if(H.a===6&&H.c.act.slide)playOnce(H.c,'slide',H.c.act.slide.getClip().duration/1.1);H.la=H.a}
   if(!H.dead&&!H.clb){if(H.cr||H.dn)setBase(H.c,'crouch',H.a?1.3:.6);else if(onMG)setBase(H.c,'idle_gun',1);else animHuman(H.c,H.a)}
@@ -2941,7 +2941,7 @@ function enterRoom(code,host){netLeave();myName=($('nm').value||'').trim().slice
  const Tr=NET.tr;Tr.on('p',onP);Tr.on('H',onH);Tr.on('kill',onKill);Tr.on('start',onStart);Tr.on('pz',o=>{if(o.m===G.mid)setHostPause(o.v)});Tr.on('crq',o=>{if(NET.host&&G.state==='play')pushEv(['crn',o.x,o.z,o.by])});Tr.on('end',p=>{if(p.m===G.mid)showEnd(p)});
  Tr.on('pmgx',o=>{const m=MGS[o.i];if(m&&m.pm)pmgDel(m)});Tr.on('zmap',o=>{if(!NET.host&&G.state==='play'&&o.m===G.mid)zoneGo(o)});Tr.on('th',e=>{if(G.state==='play'&&e[7]!==NET.me)spawnThrow(e)});Tr.on('gad',e=>{if(G.state==='play'&&e[0]!==NET.me)gadRemote(e)});Tr.on('gadv',e=>{RGV[e[0]]={l:!!e[1],s:!!e[2],g:!!e[3],d:!!e[4],n:!!e[5]}});Tr.on('rv',o=>{if(o.v===NET.me)reviveMe(o.by)});Tr.on('brk',o=>{if(!NET.host)return;const z=zById(o.z);if(z&&z.hold===o.p){z.hDmg=999}});Tr.on('opt',o=>{if(!NET.host){NET.opt=o;lobbyRender()}});Tr.on('team',o=>{});Tr.on('mv',o=>{if(!NET.host&&!NET.started&&o.r&&o.r!==NET.room)setTimeout(()=>{if(!NET.started){enterRoom(o.r,false);lbMsg('匹配成功！已并入更大的房间')}},250)});Tr.presence(onPresence);
  showLobby();lbMsg('连接中……');
- Tr.subscribe(st=>{if(st==='SUBSCRIBED'){Tr.track(myPres());lbMsg(host?'把房号或邀请链接发给朋友（最多 '+MAXP+' 人）':'已连上，等房主开始');lobbyRender()}
+ Tr.subscribe(st=>{if(st==='SUBSCRIBED'){Tr.track(myPres());if(MM.auto&&NET.host){MM.auto=false;setTimeout(()=>{if(G.state==='lobby'&&NET.host&&!NET.started){mmAd();hostStart();setTimeout(mmAd,1500)}},900)}lbMsg(host?'把房号或邀请链接发给朋友（最多 '+MAXP+' 人）':'已连上，等房主开始');lobbyRender()}
   else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')lbMsg('连接失败，请检查网络后重试')})}
 function netLeave(){mmStop();try{NET.tr&&NET.tr.close()}catch(e){}NET.tr=null;NET.on=false;NET.host=true;NET.started=false;NET.me='me';NET.list=[]}
 function hostPresent(){return NET.list.some(o=>o.host&&o.id!==NET.me)}
@@ -2963,7 +2963,12 @@ function hostTakeover(){NET.host=true;NET.lagShown=0;NET.lastH=performance.now()
  if(G.mode!=='z'){for(const id in HUM)if(HUM[id].bot)removeHuman(id);syncBots()}
  if(NET.opt&&NET.opt.pub){mmSetPub(true)}
  hudDirty=true;popTxt('房主已离开，你接手成为新房主');say&&say('你成为新房主')}
-function onStart(cfg){if(cfg.mid===G.mid&&(G.state==='play'||G.state==='over'))return;if(!NET.on)return;NET.started=true;beginMatch(cfg)}
+// 联机版本检查：版本不一样时天气、女鬼、怪物种类都会对不上，所以旧版本的一方自动刷新到最新版再进房
+const GVER='v177';function verN(v){return parseInt(String(v||'').replace(/\D/g,''))||0}
+function verMismatch(v){if(G.verMsg)return;G.verMsg=1;const newer=verN(v)>verN(GVER);
+ if(newer){menuMsg('房主的游戏是新版本，正在为你更新……');lbMsg&&lbMsg('房主的游戏是新版本，正在为你更新……');const room=NET.room;setTimeout(async()=>{try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.href=location.pathname+'?room='+room+'&up='+Date.now()},1200)}
+ else{lbMsg&&lbMsg('房主的游戏版本较旧（'+v+'），请房主刷新游戏后再开始');G.verMsg=0}}
+function onStart(cfg){if(cfg.mid===G.mid&&(G.state==='play'||G.state==='over'))return;if(!NET.on)return;if(cfg.ver!==GVER){verMismatch(cfg.ver||'v0');return}NET.started=true;beginMatch(cfg)}
 function onP(s){if(s.m!==G.mid||s.i===NET.me||G.state==='lobby'||G.state==='menu')return;let H=HUM[s.i];
  if(!H){H=makeHuman(s.i,{name:s.n,team:s.t,sk:s.sk,w:s.w});H.pos.set(s.x,0,s.z);H.yaw=s.y}
  {const now=performance.now(),dtS=H.snapT?Math.min(.3,Math.max(.03,(now-H.snapT)/1000)):0;if(dtS){const vx=(s.x-H.tgt.x)/dtS,vz=(s.z-H.tgt.z)/dtS;const ok=vx*vx+vz*vz<150;H.vx=ok?vx:0;H.vz=ok?vz:0}H.snapT=now}
@@ -3063,6 +3068,19 @@ function zTrack(){if(!ZTR.box){const b=document.createElement('div');b.style.css
   const sx=Math.min(W-m,Math.max(m,(x+1)/2*W)),sy=Math.min(H-m,Math.max(m,(y+1)/2*H));
   o.d.style.display='block';o.d.style.left=sx+'px';o.d.style.top=sy+'px';o.d.style.opacity=off?'.95':'.75';o.d.style.transform=off?'scale(1.2)':'scale(.8)';
   o.t.textContent=Math.round(Math.hypot(p.x-P.pos.x,p.z-P.pos.z))+'m'}}
+/* 队友标记（所有模式）：蓝色圆点 + 名字 + 距离，跟怪物红点一样，屏幕外就贴在边缘指向队友 */
+const TMR={box:null,d:[]};
+function tmTrack(){if(!TMR.box){const b=document.createElement('div');b.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:6';document.body.appendChild(b);TMR.box=b;
+  for(let i=0;i<8;i++){const d=document.createElement('div');d.style.cssText='position:absolute;width:11px;height:11px;margin:-5px 0 0 -5px;border-radius:50%;background:#2ee6ff;box-shadow:0 0 8px 2px rgba(40,220,255,.8);display:none;font:600 10px sans-serif;color:#bff6ff;text-shadow:0 0 3px #000';
+   const t=document.createElement('span');t.style.cssText='position:absolute;left:13px;top:-3px;white-space:nowrap';d.appendChild(t);b.appendChild(d);TMR.d.push({d,t})}}
+ const play=G&&G.state==='play'&&!G.ffa;TMR.box.style.display=G.state==='play'&&$('menu').classList.contains('hid')?'':'none';const L=play?Object.values(HUM).filter(H=>!H.dead&&!H.zp&&(G.mode!=='pvp'||H.team===P.team)&&!(G.ev&&G.ev.b[H.id])):[];
+ L.sort((a,b)=>(a.bot?1:0)-(b.bot?1:0));const W=innerWidth,Hh=innerHeight,m=30;
+ for(let i=0;i<TMR.d.length;i++){const o=TMR.d[i],H=L[i];if(!H){if(o.d.style.display!=='none')o.d.style.display='none';continue}
+  const p=H.pos;v4.set(p.x,(p.y||0)+2.05,p.z).project(camera);let x=v4.x,y=-v4.y;const behind=v4.z>1;if(behind){x=-x;y=-y}
+  let off=behind||Math.abs(x)>1||Math.abs(y)>1;if(off){const k=1/Math.max(Math.abs(x),Math.abs(y),1e-4);x*=k;y*=k}
+  const sx=Math.min(W-m,Math.max(m,(x+1)/2*W)),sy=Math.min(Hh-m,Math.max(m,(y+1)/2*Hh));const dist=Math.round(Math.hypot(p.x-P.pos.x,p.z-P.pos.z));
+  o.d.style.display='block';o.d.style.left=sx+'px';o.d.style.top=sy+'px';o.d.style.opacity=off?'.95':'.8';o.d.style.transform=off?'scale(1.15)':'scale(.85)';
+  const dn=H.dn?' ⚠':'';const tx=(H.name||'')+' '+dist+'m'+dn;if(o.t.textContent!==tx)o.t.textContent=tx;o.d.style.background=H.dn?'#ffb030':'#2ee6ff'}}
 /* 地图四周的远景：远处城市剪影 + 地平线白雾 + 几柱黑烟（地图边缘不再空荡） */
 const HZ={g:null,pl:[],tx:null};
 function hzTex(){if(HZ.tx)return HZ.tx;const c=document.createElement('canvas');c.width=1024;c.height=256;const g=c.getContext('2d');let x=0;g.fillStyle='#fff';
@@ -3148,7 +3166,9 @@ function update(dt){if(G.introT>0)G.introT-=dt;if(P.wake>0){wakeFrame(dt);P.whF=
  aimAssist(dt);P.pitch=clamp(P.pitch,-1.05,.75);// 上机枪时陀螺仪/辅助瞄准也要生效
  const ap=clamp(P.pitch+P.rec,-1.1,.85);const cp=Math.cos(ap),spp=Math.sin(ap);camF.set(-Math.sin(P.yaw)*cp,spp,-Math.cos(P.yaw)*cp);camR.set(Math.cos(P.yaw),0,-Math.sin(P.yaw));
  // 阵亡观战（打丧尸）
- let fp=P.pos;if(P.dead&&G.mode==='z'){const al=Object.values(HUM).find(H=>!H.bot&&!H.dead&&!(G.ev&&G.ev.b[H.id]));if(al)fp=al.pos;else if(G.heli)fp=G.heli.position}
+ let fp=P.pos;if(P.dead&&G.mode==='z'){const ok=H=>H&&!H.bot&&!H.dead&&!(G.ev&&G.ev.b[H.id]);let al=HUM[G.specId];if(!ok(al)){al=Object.values(HUM).find(ok);G.specId=al&&al.id}let tp=al?al.pos:G.heli?G.heli.position:null;
+  // 观战镜头：跟住同一个队友，平滑跟随（不跟着网络抖动）
+  if(tp){const S=G.specP||(G.specP=tp.clone());if(S.distanceToSquared(tp)>64||G.specSn!==G.specId){S.copy(tp);G.specSn=G.specId}else{const k=Math.min(1,dt*7);S.x+=(tp.x-S.x)*k;S.z+=(tp.z-S.z)*k;S.y+=(tp.y-S.y)*Math.min(1,dt*5)}fp=S}}else G.specP=null;
  const FPV=(VIEW==='fp'||P.wake>0)&&!P.dead;P.c.wrap.visible=!P.safe;// 醒来过程强制第一人称
  // 真·第一人称：隐藏头部，相机放在角色眼睛位置，能看到自己的手臂和身体
  {const hb=P.c.bones.mixamorighead;if(hb){const k=(FPV&&!P.mg)?.001:1;if(hb.scale.x!==k)hb.scale.setScalar(k)}}
@@ -3237,7 +3257,7 @@ function update(dt){if(G.introT>0)G.introT-=dt;if(P.wake>0){wakeFrame(dt);P.whF=
  if(G.mode==='pvp'&&G.ffa){const t=Math.max(0,Math.ceil(G.tl)),L=Object.entries(G.R).sort((a,b)=>b[1].k-a[1].k),mk=(G.R[NET.me]||{}).k|0,tp=L[0];hset('pvpBar',`你 <b>${mk}</b> 杀　${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}　领先：${tp?(nameOf(tp[0])||tp[1].n):'-'} <b>${tp?tp[1].k:0}</b> / ${FFA_KILLS}`)}
  else if(G.vz){const t=Math.max(0,Math.ceil(G.tl)),R0=G.vzR;hset('pvpBar',`📻 电台 <b>${R0?Math.ceil(R0.hp/R0.max*100):0}%</b>　${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}　<b style="color:${TEAM_CSS[0]}">机器 ${G.sc[0]}</b> : <b style="color:${TEAM_CSS[1]}">${G.sc[1]} 丧尸</b>`)}
  else if(G.mode==='pvp'){const t=Math.max(0,Math.ceil(G.tl));const s=`<b style="color:${TEAM_CSS[0]}">${G.sc[0]}</b> 蓝队　${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}　红队 <b style="color:${TEAM_CSS[1]}">${G.sc[1]}</b>`;hset('pvpBar',s)}
- stFrame(dt);zTrack();hzFrame(dt);styleFrame(dt);waterFrame(dt);hpFrame(dt);
+ stFrame(dt);zTrack();tmTrack();hzFrame(dt);styleFrame(dt);waterFrame(dt);hpFrame(dt);
  if(hudDirty)hud()}
 function fxUpdate(dt){updParts(dt);updWeather(dt);if(!(G.paused&&!NET.on)&&!G.hostPause)updMapMech(dt);updDN(dt);for(const q of TRC){if(q.t>0){q.t-=dt;q.l.material.opacity=Math.max(0,q.t/.06)*.85}}
  if(flashS.visible){flashS.userData.t-=dt;if(flashS.userData.t<=0){flashS.visible=false;flashL.intensity=0}}
@@ -3418,7 +3438,7 @@ function lobbyRender(){if(G.state!=='lobby')return;const o=NET.opt;$('lbRoom').t
  $('bTeam').style.display=o.mode==='pvp'?'':'none';$('bLbStart').style.display=NET.host?'':'none'}
 function hostStart(){if(!NET.host)return;const o=NET.opt;const teams={};const L=NET.list.length?NET.list:[myPres()];const cnt=[0,0];
  let fi=10;for(const p of L.slice(0,MAXP)){if(o.mode==='ffa'){teams[p.id]=fi++;continue}let t=o.mode==='pvp'?(p.team|0):0;if(o.mode==='pvp'&&cnt[t]>=TEAM_MAX)t=1-t;cnt[t]++;teams[p.id]=t}
- const cfg={mid:'m'+Date.now().toString(36),seed:Math.floor(Math.random()*1e9),map:o.map&&MAPS[o.map]?(G.rep=1,o.map):pickSolo(),ml:null,rep:G.rep,mode:o.mode,diff:o.diff,ai:o.ai,teams};NET.started=true;G.mid=cfg.mid;nsend('start',cfg);beginMatch(cfg)}
+ const cfg={ver:GVER,mid:'m'+Date.now().toString(36),seed:Math.floor(Math.random()*1e9),map:o.map&&MAPS[o.map]?(G.rep=1,o.map):pickSolo(),ml:null,rep:G.rep,mode:o.mode,diff:o.diff,ai:o.ai,teams};NET.started=true;G.mid=cfg.mid;nsend('start',cfg);beginMatch(cfg)}
 $('bSolo').onclick=startSolo;
 $('bRot').onclick=()=>{fullscreen();setTimeout(chkRot,600)};
 function chkRot(){const need=TOUCH&&(G.state==='play'||G.state==='lobby')&&innerHeight>innerWidth*1.05;$('rot').style.display=need?'flex':'none'}
@@ -3434,9 +3454,10 @@ function mmAd(){if(!MM.tr||!MM.pub||!NET.on)return;const o=NET.opt;MM.tr.track({
 function mmSetPub(on){if(!NET.on||!NET.host)return;NET.opt.pub=on?1:0;nsend('opt',Object.assign({},NET.opt));if(!on){mmStop();lobbyRender();return}MM.own=true;MM.pub=true;
  if(MM.tr){mmAd();lobbyRender();return}try{MM.tr=netTransport('MATCH')}catch(e){MM.pub=false;return}MM.tr.presence(st=>{MM.st=st||{}});MM.tr.subscribe(st=>{if(st==='SUBSCRIBED')mmAd()});lobbyRender()}
 function quickMatch(){MM.own=false;if(MM.busy)return;MM.busy=true;audioInit();fullscreen();menuMsg('正在寻找对手 / 队友……');
- mmOpen(()=>{MM.busy=false;const c=mmList().filter(o=>o.mode===modeS&&o.n<MAXP).sort((a,b)=>(b.n-a.n)||(a.st-b.st)||(a.t-b.t))[0];
-  if(c){mmStop();menuMsg('');enterRoom(c.room,false);lbMsg('匹配成功！已进入房间，等房主开始');return}
-  const keep=MM.tr;MM.tr=null;enterRoom(roomCode(),true);MM.tr=keep;MM.pub=true;NET.opt.pub=1;mmAd();lbMsg('匹配中……等待其他玩家加入（也可以直接开始，电脑补位）')})}
+ // 先找正在进行中的同模式公开游戏直接加入；没有就马上自己开一局（公开，别人可以中途加入），不在大厅等
+ mmOpen(()=>{MM.busy=false;const c=mmList().filter(o=>o.mode===modeS&&o.n<MAXP).sort((a,b)=>(b.st-a.st)||(b.n-a.n)||(a.t-b.t))[0];
+  if(c){mmStop();menuMsg('');enterRoom(c.room,false);lbMsg(c.st?'匹配成功！正在加入进行中的游戏……':'匹配成功！已进入房间，马上开始');return}
+  const keep=MM.tr;MM.tr=null;MM.auto=true;enterRoom(roomCode(),true);MM.tr=keep;MM.pub=true;NET.opt.pub=1;mmAd();lbMsg('没有进行中的游戏，直接开局（其他玩家可以中途加入）')})}
 setInterval(()=>{if(!MM.pub||!NET.on||!NET.host)return;mmAd();if(NET.started)return;
  // 多人同时按匹配各开了房：还没开打的房间，整房并进「人更多、或人一样多但更早开」的房间（合起来不超过 8 人）
  if(MM.own)return;
@@ -4172,7 +4193,7 @@ function stFrame(dt){const t=performance.now()/1000;evFrame(dt);cyFrame();mvButt
 let menuZ=[];
 // ---------- 主菜单 / 房间：机库里展示你自己的机体（以后的皮肤、装饰都在这里同步预览） ----------
 let MSC=null;
-function menuShow(){if(ZTR.box)ZTR.box.style.display='none';if(!MSC){const sc=new T.Scene(),cam=new T.PerspectiveCamera(30,1,.1,60);sc.background=ctex(256,(g,s)=>{const gr=g.createRadialGradient(s*.62,s*.42,0,s*.6,s*.5,s*.75);gr.addColorStop(0,'#2a2f36');gr.addColorStop(.55,'#121418');gr.addColorStop(1,'#050506');g.fillStyle=gr;g.fillRect(0,0,s,s)});
+function menuShow(){if(ZTR.box)ZTR.box.style.display='none';if(TMR.box)TMR.box.style.display='none';if(!MSC){const sc=new T.Scene(),cam=new T.PerspectiveCamera(30,1,.1,60);sc.background=ctex(256,(g,s)=>{const gr=g.createRadialGradient(s*.62,s*.42,0,s*.6,s*.5,s*.75);gr.addColorStop(0,'#2a2f36');gr.addColorStop(.55,'#121418');gr.addColorStop(1,'#050506');g.fillStyle=gr;g.fillRect(0,0,s,s)});
   sc.add(new T.HemisphereLight(0x8090a0,0x101010,.5));const key=new T.SpotLight(0xfff2e0,4,20,.5,.6);key.position.set(-3,6,5);key.target.position.set(0,1,0);sc.add(key,key.target);
   const rim=new T.DirectionalLight(0x66c8ff,1.6);rim.position.set(3,3,-4);sc.add(rim);const rim2=new T.DirectionalLight(0xff6040,.7);rim2.position.set(-4,2,-3);sc.add(rim2);
   const fl=new T.Mesh(new T.CircleGeometry(3.2,48),new T.MeshStandardMaterial({color:0x08090a,metalness:.5,roughness:.55,envMapIntensity:.15}));fl.rotation.x=-Math.PI/2;sc.add(fl);new T.TextureLoader().load('../assets/ui/menu.webp',tx=>{tx.encoding=T.sRGBEncoding;sc.background=tx;fl.visible=false;MSC.bg=tx});
@@ -4199,7 +4220,7 @@ let FPSC={n:0,t:0,last:0};function loop(now){requestAnimationFrame(loop);if(now&
  buildMapById('cross');buildLayout(Math.floor(Math.random()*1e9));styleUnify();$('load').classList.add('hid');G.state='menu';
  for(let i=0;i<5;i++){const t=ZT.walker;const m=pick(t.m.filter(n=>MODELS[n]));if(!m)break;const c=makeChar(m,'z_',1.78,.9);c.wrap.position.set(rand(-8,8),0,rand(-8,8));c.wrap.rotation.y=rand(0,6);setBase(c,'idle',1);scene.add(c.wrap);menuZ.push(c)}
  setView(VIEW);$('pop').style.opacity=0;showMenu();
- const qr=new URLSearchParams(location.search).get('room');if(qr){$('code').value=qr.toUpperCase();menuMsg('已收到邀请：填好名字后点「加入房间」')}
+ const qr=new URLSearchParams(location.search).get('room');if(qr){$('code').value=qr.toUpperCase();menuMsg('已收到邀请：填好名字后点「加入房间」');if(new URLSearchParams(location.search).get('up')){menuMsg('已更新到最新版本，正在回到房间……');setTimeout(()=>{try{enterRoom(qr.toUpperCase(),false)}catch(e){}},600)}}
  loop();window.__G=G;window.__P=P;window.__NET=NET;window.__HUM=HUM})();
 </script>
 </body>
