@@ -1693,10 +1693,36 @@ function leftOnGun(c,g){const p=g.userData.lh;if(!p)return;g.updateMatrixWorld(t
 function nameTag(text,col){const c=document.createElement('canvas');c.width=256;c.height=48;const g=c.getContext('2d');g.font='bold 26px "PingFang SC","Microsoft YaHei",sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=5;g.strokeStyle='rgba(0,0,0,.85)';g.strokeText(text,128,24);g.fillStyle=col;g.fillText(text,128,24);
  const t=new T.CanvasTexture(c);const s=new T.Sprite(new T.SpriteMaterial({map:t,depthTest:false,transparent:true,fog:false}));s.scale.set(1.5,.28,1);s.renderOrder=5;return s}
 function skinId(sk){const h=ROBOT&&MODELS.swat?HUMANS[0]:HUMANS[(sk|0)%HUMANS.length];return MODELS[h.id]?h.id:(HUMANS.find(x=>MODELS[x.id])||h).id}
+
+// ---------- 背负武器：液态金属熔接在身上（长枪交叉背在背后，手枪右腰，近战左腰） ----------
+const BKM=()=>BKM.m||(BKM.m=new T.MeshStandardMaterial({color:0xdfeaff,roughness:.08,metalness:1,envMapIntensity:1.4}));
+const BKS=[{b:'mixamorigspine2',c:[0,0,-.2],d:[.5,.85,0],roll:Math.PI/2,nrm:[0,0,1],dist:.11,ss:[.08,.42]},{b:'mixamorigspine2',c:[0,0,-.24],d:[-.5,.85,0],roll:-Math.PI/2,nrm:[0,0,1],dist:.13,ss:[.08,.42]},
+ {b:'mixamorighips',c:[.24,-.13,0],d:[0,-1,0],roll:Math.PI/2,nrm:[-1,0,0],dist:.08,ss:[.06]},{b:'mixamorighips',c:[-.27,0,-.05],d:[0,-1,.15],roll:0,nrm:[1,0,0],dist:.1,ss:[.1]}];
+function bkFuse(S){const g=new T.Group(),M=BKM(),c=new T.Vector3(...S.c),d=new T.Vector3(...S.d).normalize(),n=new T.Vector3(...S.nrm);
+ const sph=(p,r)=>{const o=new T.Mesh(new T.SphereGeometry(r,14,10),M);o.position.copy(p);g.add(o)};
+ const cyl=(a,b,r)=>{const v=b.clone().sub(a),L=v.length();const o=new T.Mesh(new T.CylinderGeometry(r,r,L,10),M);o.position.copy(a).addScaledVector(v,.5);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize());g.add(o)};
+ for(const s of S.ss){const p=c.clone().addScaledVector(d,s),b=p.clone().addScaledVector(n,S.dist);sph(b,.065);cyl(b,p,.028);const side=d.clone().cross(n).normalize();
+  for(const sg of[-1,1]){const q=p.clone().addScaledVector(side,sg*.045);cyl(b,q,.016);sph(q,.022)}sph(p.clone().addScaledVector(n,S.dist*.5),.04)}
+ return g}
+function bkMake(c){if(c.bk)return c.bk;const B=c.bones;if(!B||!B.mixamorigspine2||!B.mixamorighips||!c.wrap.parent)return null;c.wrap.updateMatrixWorld(true);
+ const bk={it:[],key:['','','','']};const sc=new T.Vector3(),q0=new T.Quaternion(),p0=new T.Vector3();
+ const hold={};for(const nm of['mixamorigspine2','mixamorighips']){B[nm].matrixWorld.decompose(p0,q0,sc);const h=new T.Group();h.scale.setScalar(1/(sc.x||1));B[nm].add(h);hold[nm]=h}
+ BKS.forEach((S,i)=>{const g=new T.Group();g.visible=false;hold[S.b].add(g);const fu=bkFuse(S);g.add(fu);bk.it.push({g,S,fu,o:null})});c.bk=bk;return bk}
+function bkSet(c,i,idx){const bk=c.bk,it=bk.it[i],S=it.S;if(it.o){it.g.remove(it.o);it.o=null}if(idx<0||idx==null)return true;let o=null;
+ if(i===3){const kn=knifeMesh();const ch=kn.children.find(x=>x.userData.ml===idx);if(!ch)return false;o=new T.Group();const k=ch.clone(true);k.visible=true;k.rotation.set(0,0,0);o.add(k)}
+ else{const w=WP[idx];if(!w||!GUNS[w.id])return false;o=GUNS[w.id].clone(true);o.visible=true}
+ const d=new T.Vector3(...S.d).normalize(),z=d,x=new T.Vector3(0,1,0).cross(z);if(x.lengthSq()<1e-4)x.set(1,0,0);x.normalize();const y=z.clone().cross(x);
+ o.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z));o.rotateZ(S.roll);o.position.set(...S.c);it.g.add(o);it.o=o;return true}
+// list=[长枪1,长枪2,手枪,近战]；held=手里拿着的枪索引；mh=拿着近战
+function bkSync(c,list,held,mh,show){if(!c||!list)return;const bk=c.bk||bkMake(c);if(!bk)return;
+ for(let i=0;i<4;i++){const idx=list[i],it=bk.it[i];const want=show&&idx!=null&&idx>=0&&!(i<3?held===idx&&!mh:mh);const key=idx+'';
+  if(bk.key[i]!==key){if(bkSet(c,i,idx))bk.key[i]=key;else{it.g.visible=false;continue}}
+  it.g.visible=!!want&&!!it.o}}
+function bkList(){const mm=MELEE[G.melee|0]||MELEE[0];if(meleeOnly())return[-1,-1,-1,mm.fist?-1:(G.melee|0)];return[G.slots[1],G.slots[2],G.slots[0],mm.fist?-1:(G.melee|0)]}
 function makeHuman(id,o){const sk=o.sk|0;const zp=G.zt&&(o.team|0)===1;let HH=null;let c;if(zp){c=zPlayerChar(id,o.zc);scene.add(c.wrap)}else{c=makeChar(skinId(sk),'h_',1.8);scene.add(c.wrap);roboize(c,sk,()=>HH?(HH.dead?0:HH.hp/100):1,skNum(sk))}queueMicrotask(()=>{HH=HUM[id]||null});
  const guns=[];
  const H={id,c,guns,name:o.name||'?',team:o.team|0,bot:!!o.bot,sk,pos:c.wrap.position,tgt:new T.Vector3(),yaw:0,tyaw:0,pitch:0,a:0,w:o.w??1,hp:100,dead:false,seen:performance.now(),prot:0,respT:0};
- H.zp=zp;H.zc=zp?(o.zc||'pounce'):null;HUM[id]=H;decorate(H);return H}
+ H.zp=zp;H.zc=zp?(o.zc||'pounce'):null;if(H.bot)H.bk=[WI.m870,-1,WI.glock,0];HUM[id]=H;decorate(H);return H}
 // 丧尸玩家换了种类：换模型
 function zRebuild(H,zc){if(!H||!H.zp||H.zc===zc||!ZC[zc])return;const old=H.c,np=old.wrap.position.clone(),ry=old.wrap.rotation.y;scene.remove(old.wrap);const c=zPlayerChar(H.id,zc);c.wrap.position.copy(np);c.wrap.rotation.y=ry;scene.add(c.wrap);H.c=c;H.pos=c.wrap.position;H.zc=zc;decorate(H)}
 function decorate(H){const w=H.c.wrap;if(H.ring)w.remove(H.ring);if(H.tag)w.remove(H.tag);
@@ -1724,6 +1750,7 @@ function updHumans(dt){const now=performance.now();
   H.guns.forEach(g=>{if(g)g.visible=false});const g=H.dead||onMG||H.hm?null:gunOf(H.guns,H.wShow);if(g)g.visible=true;let hg=false;
   fistOff(H.c);if(H.clb&&H.ty>H.cly0+.3)mantleHands(H.c,H.yaw,H.clx,H.clz,H.ty,1);else if(onMG)poseOnMG(H.c,MGS[H.u]);else if(!H.dead&&H.a!==2&&H.a!==5&&H.pos.distanceToSquared(P.pos)<3600){if(g&&!H.swT&&!(low>.05))hg=holdGun(H.c,g,H.wShow,H.yaw,H.pitch);if(!hg)poseArms(H.c,H.wShow,H.yaw,H.pitch,low,0)}
   liqFrame(H.c,hg&&!H.dead?(H.c.lqM||0):0,g,dt,false);H.c.lqM=0;
+  if(!H.zp&&H.bk&&H.pos.distanceToSquared(P.pos)<2500)try{bkSync(H.c,H.bk,H.wShow,H.hm>0,!H.dead&&!onMG)}catch(e){}
   if(g&&!H.dead&&!hg)placeGun(g,H.c,H.yaw,H.pitch);if(g&&!hg&&!H.dead&&!H.swT&&H.a!==2&&WP[H.wShow]&&WP[H.wShow].cat!=='pistol'&&H.pos.distanceToSquared(P.pos)<3600)leftOnGun(H.c,g);if(H.spinT>0){H.spinT-=dt;if(g&&H.wShow===WI.m134){const b=g.userData.brl||(g.userData.brl=g.getObjectByName('brl'));if(b)b.rotation.x+=40*dt}}
   if(H.ring)H.ring.material.opacity=H.dead?.15:.8;if(H.tag)H.tag.visible=!H.dead}}
 // 统一的“人”：自己 + HUM
@@ -2825,7 +2852,7 @@ function findEnemy(B){let best=null,bd=55;for(const a of actors()){if(a.dead||a.
  if(G.vz&&B.team===0)for(const z of G.zs){if(z.dead)continue;const p=z.c.wrap.position,d=Math.hypot(p.x-B.pos.x,p.z-B.pos.z);if(d<Math.min(bd,30)){bd=d;best={zz:z,id:'z'+z.id,pos:p,c:z.c,get dead(){return z.dead}}}}return best}
 const GOALS=[[0,0],[18,0],[-18,0],[0,18],[0,-18],[32,6],[-32,-6],[6,32],[-6,-32],[10,10],[-10,-10],[0,40],[0,-40],[22,-8],[-22,8]];
 function updBot(B,dt){const ai=B.ai;if(B.dead){B.respT-=dt;if(B.respT<=0)respawnBot(B);return}if(B.zp){zBot(B,dt);return}
- if(B.prot>0)B.prot-=dt;B.hm=meleeOnly()?(G.mr==='fist'?2:1):0;const D=DIFF[diffI];
+ if(B.prot>0)B.prot-=dt;B.hm=meleeOnly()?(G.mr==='fist'?2:1):0;B.bk=meleeOnly()?[-1,-1,-1,G.mr==='fist'?-1:0]:[WI.m870,-1,WI.glock,0];const D=DIFF[diffI];
  ai.scan-=dt;if(ai.scan<=0){ai.scan=.3;const t=findEnemy(B);if(t&&(!ai.tgt||ai.tgt.id!==t.id))ai.react=rand(.35,.75)/D.acc;ai.tgt=t;if(t&&t.me)ai.tgt=meActor()}
  if(ai.tgt&&(ai.tgt.me?P.dead:ai.tgt.dead))ai.tgt=null;
  let mx=0,mz=0,spd=3.9;
@@ -3021,7 +3048,7 @@ function hostTakeover(){NET.host=true;NET.lagShown=0;NET.lastH=performance.now()
  if(NET.opt&&NET.opt.pub){mmSetPub(true)}
  hudDirty=true;popTxt('房主已离开，你接手成为新房主');say&&say('你成为新房主')}
 // 联机版本检查：版本不一样时天气、女鬼、怪物种类都会对不上，所以旧版本的一方自动刷新到最新版再进房
-const GVER='v180';function verN(v){return parseInt(String(v||'').replace(/\D/g,''))||0}
+const GVER='v181';function verN(v){return parseInt(String(v||'').replace(/\D/g,''))||0}
 function verMismatch(v){if(G.verMsg)return;G.verMsg=1;const newer=verN(v)>verN(GVER);
  if(newer){menuMsg('房主的游戏是新版本，正在为你更新……');lbMsg&&lbMsg('房主的游戏是新版本，正在为你更新……');const room=NET.room;setTimeout(async()=>{try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.href=location.pathname+'?room='+room+'&up='+Date.now()},1200)}
  else{lbMsg&&lbMsg('房主的游戏版本较旧（'+v+'），请房主刷新游戏后再开始');G.verMsg=0}}
@@ -3029,7 +3056,7 @@ function onStart(cfg){if(cfg.mid===G.mid&&(G.state==='play'||G.state==='over'))r
 function onP(s){if(s.m!==G.mid||s.i===NET.me||G.state==='lobby'||G.state==='menu')return;let H=HUM[s.i];
  if(!H){H=makeHuman(s.i,{name:s.n,team:s.t,sk:s.sk,w:s.w,zc:s.zc});H.pos.set(s.x,0,s.z);H.yaw=s.y}else if(s.zc&&H.zp&&s.zc!==H.zc)zRebuild(H,s.zc);
  {const now=performance.now(),dtS=H.snapT?Math.min(.3,Math.max(.03,(now-H.snapT)/1000)):0;if(dtS){const vx=(s.x-H.tgt.x)/dtS,vz=(s.z-H.tgt.z)/dtS;const ok=vx*vx+vz*vz<150;H.vx=ok?vx:0;H.vz=ok?vz:0}H.snapT=now}
- H.tgt.set(s.x,0,s.z);H.tyaw=s.y;H.pitch=s.pt;H.a=s.a;H.w=s.w;H.hm=s.hm|0;H.hp=s.hp;H.cr=!!s.c;H.ty=s.py||0;H.u=s.u??-1;if(!!s.dn!==!!H.dn){H.dn=!!s.dn;if(H.dnTag){H.c.wrap.remove(H.dnTag);H.dnTag=null}if(H.dn){H.dnTag=nameTag('救我！','#ff5a48');H.dnTag.position.y=1.4;H.c.wrap.add(H.dnTag)}}if(H.u>=0&&MGS[H.u]){MGS[H.u].ru=H.id;MGS[H.u].ruT=performance.now()}setDead(H,!!s.d);H.seen=performance.now();
+ H.tgt.set(s.x,0,s.z);H.tyaw=s.y;H.pitch=s.pt;H.a=s.a;H.w=s.w;H.hm=s.hm|0;if(s.bk)H.bk=s.bk;H.hp=s.hp;H.cr=!!s.c;H.ty=s.py||0;H.u=s.u??-1;if(!!s.dn!==!!H.dn){H.dn=!!s.dn;if(H.dnTag){H.c.wrap.remove(H.dnTag);H.dnTag=null}if(H.dn){H.dnTag=nameTag('救我！','#ff5a48');H.dnTag.position.y=1.4;H.c.wrap.add(H.dnTag)}}if(H.u>=0&&MGS[H.u]){MGS[H.u].ru=H.id;MGS[H.u].ruT=performance.now()}setDead(H,!!s.d);H.seen=performance.now();
  if(s.t!==H.team||s.n!==H.name){H.team=s.t;H.name=s.n;decorate(H)}
  if(isHost()){const r=rost(s.i);r.n=s.n;r.t=s.t}
  if(s.f){for(const f of s.f)remoteShot(f);if(s.f.length&&WP[s.f[0][0]]&&WP[s.f[0][0]].spin)H.spinT=.35}
@@ -3056,7 +3083,7 @@ function netTick(dt){if(!NET.on){NET.out.f.length=NET.out.h.length=NET.out.rq.le
  if(NET.tr&&NET.tr.joined&&!NET.tr.joined()){NET.slow=(NET.slow||0)+1;if(NET.slow%4)return}
  const sp=Math.hypot(P.vel.x,P.vel.z);const back=(-(Math.sin(P.yaw)*P.vel.x+Math.cos(P.yaw)*P.vel.z))<-.3;
  const a=P.roll?5:P.slide?6:P.climb?4:sp<.25?0:back?3:P.c&&P.c.base==='run_gun'?2:1;
- const PS={i:NET.me,n:myName,t:P.team,sk:mySk(),zc:P.zp?P.zc:undefined,x:r2(P.pos.x),z:r2(P.pos.z),y:r2(P.yaw),pt:r2(P.pitch+P.rec),a,w:G.cur,hm:G.mh?((MELEE[G.melee|0]||{}).fist?2:1):undefined,c:P.cr?1:0,py:r2(P.y),u:P.mg?P.mg.i:-1,dn:P.dn?1:0,hp:Math.ceil(P.hp),d:P.dead?1:0,f:NET.out.f.length?NET.out.f.splice(0):undefined,h:NET.out.h.length?NET.out.h.splice(0).map(x=>[x[0],r2(x[1]),x[2],x[3]]):undefined,rq:NET.out.rq.length?NET.out.rq.splice(0):undefined};
+ const PS={i:NET.me,n:myName,t:P.team,sk:mySk(),zc:P.zp?P.zc:undefined,x:r2(P.pos.x),z:r2(P.pos.z),y:r2(P.yaw),pt:r2(P.pitch+P.rec),a,w:G.cur,hm:G.mh?((MELEE[G.melee|0]||{}).fist?2:1):undefined,bk:bkList(),c:P.cr?1:0,py:r2(P.y),u:P.mg?P.mg.i:-1,dn:P.dn?1:0,hp:Math.ceil(P.hp),d:P.dead?1:0,f:NET.out.f.length?NET.out.f.splice(0):undefined,h:NET.out.h.length?NET.out.h.splice(0).map(x=>[x[0],r2(x[1]),x[2],x[3]]):undefined,rq:NET.out.rq.length?NET.out.rq.splice(0):undefined};
  if(!NET.host)nsend('p',PS);
  if(NET.host){const H={ps:PS,g:{hp:G.hostPause?1:0,w:G.wave,q:G.queue.length+aliveZ(),it:r2(G.inter),sc:G.sc,tl:Math.round(G.tl),sl:G.sl||''}};
   if(G.vz&&G.vzR)H.rd=Math.ceil(G.vzR.hp);
@@ -3293,6 +3320,7 @@ function update(dt){if(G.introT>0)G.introT-=dt;if(P.wake>0){wakeFrame(dt);P.whF=
    else meleeInHand(P.c,kn)}
   else if(KNIFE)KNIFE.visible=false}
  {const km=(P.knife>0||G.mh)&&KNIFE&&KNIFE.visible;P.c.fpK=km&&FPV;const gv=km?KNIFE:gunOf(P.guns,G.cur);const md=P.dead||P.thr>0||P.wake>0||!(gv&&gv.visible)?0:km?3:(P.c.lqM||0);liqFrame(P.c,md,gv,dt,true);P.c.lqM=0}
+ try{bkSync(P.c,bkList(),G.cur,G.mh,!P.dead&&!FPV&&!P.mg&&!P.zp&&G.state!=='menu')}catch(e){}
  if(P.thr>0)P.thr-=dt;
  updBox(dt);updPaP(dt);updPU(dt);updThrows(dt);gadUpd(dt);
  if(P.papT>0){P.guns.forEach(g=>{if(g)g.visible=false})}
