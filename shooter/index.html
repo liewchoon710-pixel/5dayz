@@ -1719,6 +1719,48 @@ function bkSync(c,list,held,mh,show){if(!c||!list)return;const bk=c.bk||bkMake(c
   if(bk.key[i]!==key){if(bkSet(c,i,idx))bk.key[i]=key;else{it.g.visible=false;continue}}
   it.g.visible=!!want&&!!it.o}}
 function bkList(){const mm=MELEE[G.melee|0]||MELEE[0];if(meleeOnly())return[-1,-1,-1,mm.fist?-1:(G.melee|0)];return[G.slots[1],G.slots[2],G.slots[0],mm.fist?-1:(G.melee|0)]}
+
+// ---------- 对战死亡掉落：背包（只在对战/混战/机团对决的机器人方；合作模式不掉） ----------
+const BAGS=[];let bagN=0;
+function bagOn(){return G.mode==='pvp'&&!meleeOnly()}
+function bagMesh(){const g=new T.Group();const M=new T.MeshStandardMaterial({color:0x1f2a1a,roughness:.9,metalness:0}),S=new T.MeshStandardMaterial({color:0x1a1a1a,roughness:.6}),Gl=new T.MeshBasicMaterial({color:0x3fe6ff});
+ const b=new T.Mesh(new T.BoxGeometry(.46,.5,.28),M);b.position.y=.27;g.add(b);const p=new T.Mesh(new T.BoxGeometry(.36,.2,.08),M);p.position.set(0,.18,.17);g.add(p);
+ for(const x of[-.13,.13]){const s=new T.Mesh(new T.BoxGeometry(.05,.52,.03),S);s.position.set(x,.28,-.15);g.add(s)}const l=new T.Mesh(new T.BoxGeometry(.3,.03,.02),Gl);l.position.set(0,.4,.15);g.add(l);
+ const r=new T.Mesh(new T.RingGeometry(.55,.65,28),new T.MeshBasicMaterial({color:0x3fe6ff,transparent:true,opacity:.55,side:T.DoubleSide,depthWrite:false}));r.rotation.x=-Math.PI/2;r.position.y=.03;g.add(r);g.userData.ring=r;return g}
+function bagMake(o){if(BAGS.some(b=>b.id===o.id))return;const m=bagMesh();m.position.set(o.x,o.y||0,o.z);m.rotation.y=Math.random()*6.28;scene.add(m);while(BAGS.length>=20)bagDel(BAGS[0]);BAGS.push({id:o.id,x:o.x,y:o.y||0,z:o.z,n:o.n||'',it:o.it.map(x=>Object.assign({},x)),m,ttl:150})}
+function bagDel(b){scene.remove(b.m);const i=BAGS.indexOf(b);if(i>=0)BAGS.splice(i,1);if(BAGUI.b===b)bagClose()}
+function bagClear(){while(BAGS.length)bagDel(BAGS[0])}
+function bagDrop(x,y,z,it,name){it=it.filter(Boolean);if(!it.length)return;const o={id:NET.me+'_'+(++bagN)+'_'+(Date.now()%100000),x:r2(x),y:r2(y||0),z:r2(z),n:name||'',it};bagMake(o);nsend('bag',o)}
+// 我死了：身上全部东西装进背包（复活后只剩对战初始装备）
+function bagMyDeath(){if(!bagOn()||P.zp)return;const it=[];
+ G.slots.forEach((i,k)=>{if(i>=0){if(!(k===0&&i===0&&!G.ws[i].pap))it.push({t:'g',i,p:G.ws[i].pap?1:0});if(k!==0){G.ws[i].own=false;G.ws[i].pap=false}}});G.slots[2]=-1;
+ Object.keys(G.mown||{}).forEach(k=>{k=+k;if(k>0&&k!==FISTI)it.push({t:'m',i:k})});G.mown={0:1};G.melee=0;G.mh=false;
+ for(const k in THR.inv){if(THR.inv[k]>0){it.push({t:'t',k,n:THR.inv[k]});THR.inv[k]=0}}
+ if(G.cash>0){it.push({t:'c',n:G.cash|0});G.cash=0}
+ bagDrop(P.pos.x,P.y||0,P.pos.z,it,myName)}
+function bagBotDeath(B){if(!bagOn()||B.zp||!isHost())return;const it=[{t:'g',i:B.w|0}];if(Math.random()<.5)it.push({t:'t',k:'nade',n:1});if(Math.random()<.3)it.push({t:'m',i:1+(Math.random()*(MELEE.length-2)|0)});bagDrop(B.pos.x,B.pos.y||0,B.pos.z,it,B.name)}
+function bagItName(x){if(x.t==='g')return(WP[x.i]?WP[x.i].n:'?')+(x.p?' ★':'');if(x.t==='m')return(MELEE[x.i]||{}).n||'?';if(x.t==='t')return(THN[x.k]||x.k)+' ×'+x.n;if(x.t==='c')return'$'+x.n;return'?'}
+function nearBag(){if(!BAGS.length||P.zp)return null;let best=null,bd=2.2;for(const b of BAGS){if(Math.abs(b.y-(P.y||0))>1.6)continue;const d=Math.hypot(b.x-P.pos.x,b.z-P.pos.z);if(d<bd){bd=d;best=b}}return best}
+// 拿一样：枪会换掉同一格的旧枪，旧枪放回背包
+function bagTake(b,j,quiet){const x=b.it[j];if(!x)return;b.it[j]=null;nsend('bagt',{id:b.id,j});
+ if(x.t==='g'){const w=WP[x.i];let k=w.cat==='pistol'?0:G.slots[1]<0?1:G.slots[2]<0?2:(G.slot===0?1:G.slot);if(G.slots.includes(x.i))k=-1;
+  if(k>=0){const old=G.slots[k];if(old>=0&&old!==x.i){const ox={t:'g',i:old,p:G.ws[old].pap?1:0};b.it.push(ox);nsend('bagp',{id:b.id,x:ox})}}
+  if(G.slots.includes(x.i)){const st=wStat(x.i);G.ws[x.i].res=st.res}else{giveGun(x.i);if(x.p)G.ws[x.i].pap=true}}
+ else if(x.t==='m'){G.mown[x.i]=1;G.melee=x.i}
+ else if(x.t==='t'){THR.inv[x.k]=(THR.inv[x.k]||0)+x.n;try{thrBtn()}catch(e){}}
+ else if(x.t==='c')G.cash+=x.n;
+ if(!quiet){sfx('ui_pickup',.5);popTxt('拿到 '+bagItName(x))}if(!b.it.some(Boolean))bagDel(b);hud(true);bagRender()}
+const BAGUI={b:null};
+function bagOpen(b){BAGUI.b=b;let el=$('bagUI');if(!el){el=document.createElement('div');el.id='bagUI';el.style.cssText='position:fixed;inset:0;z-index:26;background:rgba(6,6,8,.7);display:flex;align-items:center;justify-content:center';
+  el.innerHTML='<div style="position:relative;width:min(420px,90vw);max-height:80vh;overflow:auto;background:#17161a;border:1px solid #3fa6b0;border-radius:10px;padding:12px 14px;color:#e8e6e3"><button class="xbtn" id="bagX">✕</button><div id="bagT" style="font-weight:700;font-size:17px;margin-bottom:8px"></div><div id="bagL"></div><button id="bagAll" style="margin-top:10px;width:100%;padding:10px;border-radius:8px;border:0;background:#2a8a96;color:#fff;font-size:15px;font-weight:700">全部拿走</button></div>';
+  document.body.appendChild(el);$('bagX').onclick=bagClose;$('bagAll').onclick=()=>{const b=BAGUI.b;if(!b)return;const n=b.it.length;for(let j=0;j<n;j++)if(b.it[j]&&BAGUI.b===b)bagTake(b,j,true);sfx('ui_pickup',.5);popTxt('全部拿走');bagClose()}}
+ el.style.display='flex';if(document.pointerLockElement)document.exitPointerLock();bagRender()}
+function bagClose(){BAGUI.b=null;const el=$('bagUI');if(el)el.style.display='none'}
+function bagRender(){const b=BAGUI.b,el=$('bagUI');if(!b||!el||el.style.display==='none')return;$('bagT').textContent='🎒 '+(b.n?b.n+' 的背包':'背包');
+ $('bagL').innerHTML=b.it.map((x,j)=>x?`<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 4px;border-bottom:1px solid #2a2a30"><span>${bagItName(x)}</span><button data-j="${j}" style="padding:6px 14px;border-radius:6px;border:0;background:#3a3a44;color:#fff">拿</button></div>`:'').join('')||'<div style="opacity:.6">空了</div>';
+ $('bagL').querySelectorAll('button').forEach(e=>e.onclick=()=>bagTake(b,+e.dataset.j))}
+function bagFrame(dt){for(let i=BAGS.length-1;i>=0;i--){const b=BAGS[i];b.ttl-=dt;const r=b.m.userData.ring;if(r)r.material.opacity=.35+.25*Math.sin(performance.now()/300);if(b.ttl<=0)bagDel(b)}
+ if(BAGUI.b&&(P.dead||!BAGS.includes(BAGUI.b)||Math.hypot(BAGUI.b.x-P.pos.x,BAGUI.b.z-P.pos.z)>3))bagClose()}
 function makeHuman(id,o){const sk=o.sk|0;const zp=G.zt&&(o.team|0)===1;let HH=null;let c;if(zp){c=zPlayerChar(id,o.zc);scene.add(c.wrap)}else{c=makeChar(skinId(sk),'h_',1.8);scene.add(c.wrap);roboize(c,sk,()=>HH?(HH.dead?0:HH.hp/100):1,skNum(sk))}queueMicrotask(()=>{HH=HUM[id]||null});
  const guns=[];
  const H={id,c,guns,name:o.name||'?',team:o.team|0,bot:!!o.bot,sk,pos:c.wrap.position,tgt:new T.Vector3(),yaw:0,tyaw:0,pitch:0,a:0,w:o.w??1,hp:100,dead:false,seen:performance.now(),prot:0,respT:0};
@@ -1761,7 +1803,7 @@ function nameOf(id){if(id===NET.me)return myName;if(id==='Z')return '丧尸';if(
 function rost(id){return G.R[id]||(G.R[id]={n:nameOf(id),t:teamOf(id),k:0,d:0,b:id[0]==='b'?1:0})}
 
 // ---------- 开局 ----------
-function clearWorld(){for(const m of MGS)if(m.pm)pmgDel(m);stClear();WRECKS.forEach(g=>scene.remove(g));WRECKS.length=0;for(const q of THR.list)scene.remove(q.m);THR.list.length=0;for(const f of THR.fires){f.sp.forEach(x=>scene.remove(x));if(f.li)plRel(f.li)}THR.fires.length=0;for(const u of PUS)scene.remove(u.g);PUS.length=0;if(BOX){BOX.st='idle';if(BOX.disp){scene.remove(BOX.disp);BOX.disp=null}}P.dn=false;P.papT=0;P.knife=0;P.thr=0;G.x2=0;G.ik=0;$('cards').classList.add('hid');for(const q of PROJ)scene.remove(q.m);PROJ.length=0;for(const o of POOLS)scene.remove(o.m);POOLS.length=0;for(const k in TONG)dropTong(k);for(const k in TONG){if(TONG[k].m)scene.remove(TONG[k].m);delete TONG[k]}P.grab=P.pin=null;P.climb=null;P.stun=0;P.kbv.set(0,0,0);for(const c of menuZ)scene.remove(c.wrap);menuZ=[];for(const z of G.zs)scene.remove(z.c.wrap);G.zs=[];for(const id in HUM)removeHuman(id);for(const p of PICKUPS)scene.remove(p.m);PICKUPS.length=0;
+function clearWorld(){bagClear();for(const m of MGS)if(m.pm)pmgDel(m);stClear();WRECKS.forEach(g=>scene.remove(g));WRECKS.length=0;for(const q of THR.list)scene.remove(q.m);THR.list.length=0;for(const f of THR.fires){f.sp.forEach(x=>scene.remove(x));if(f.li)plRel(f.li)}THR.fires.length=0;for(const u of PUS)scene.remove(u.g);PUS.length=0;if(BOX){BOX.st='idle';if(BOX.disp){scene.remove(BOX.disp);BOX.disp=null}}P.dn=false;P.papT=0;P.knife=0;P.thr=0;G.x2=0;G.ik=0;$('cards').classList.add('hid');for(const q of PROJ)scene.remove(q.m);PROJ.length=0;for(const o of POOLS)scene.remove(o.m);POOLS.length=0;for(const k in TONG)dropTong(k);for(const k in TONG){if(TONG[k].m)scene.remove(TONG[k].m);delete TONG[k]}P.grab=P.pin=null;P.climb=null;P.stun=0;P.kbv.set(0,0,0);for(const c of menuZ)scene.remove(c.wrap);menuZ=[];for(const z of G.zs)scene.remove(z.c.wrap);G.zs=[];for(const id in HUM)removeHuman(id);for(const p of PICKUPS)scene.remove(p.m);PICKUPS.length=0;
  if(P.c){scene.remove(P.c.wrap);P.c=null}P.guns.forEach(g=>g&&scene.remove(g));P.guns=[]}
 // 开场：黑屏 → 标题 → 无线电呼叫 → 画面淡入（代替原来的欢迎语音）
 const ZONES=['东区十字路口','旧城商业街','第七号检查站','中央大道','港湾路口'];
@@ -2183,6 +2225,7 @@ function useAmmoV(){const c=400;if(G.cash<c)return popTxt('资金不足 $'+c);if
 function nearDowned(){for(const id in HUM){const H=HUM[id];if(H.dn&&!H.dead&&!H.bot&&H.pos.distanceTo(P.pos)<1.9)return H}return null}
 function useLabel(){if(P.mg)return['下枪',TOUCH?'点「下枪」离开':'E / 空格 离开机枪'];if(P.dead||P.dn)return null;
  const dn=nearDowned();if(dn)return['救人',(TOUCH?'按住「救人」':'按住 E ')+'救起 '+dn.name+(G.evac?(TOUCH?' · 点「抱起」抱走':' · 按 P 抱起'):'')];
+ {const bg=nearBag();if(bg)return['搜背包',(TOUCH?'点「搜背包」':'按 E ')+'打开 '+(bg.n?bg.n+' 的':'')+'背包']}
  const n=nearMG();if(n)return['上枪',(TOUCH?'点「上枪」':'按 E ')+'操作重机枪'];
  const sl=stUseLabel();if(sl)return sl;
  const m=nearMach();if(!m)return null;
@@ -2192,7 +2235,7 @@ function useLabel(){if(P.mg)return['下枪',TOUCH?'点「下枪」离开':'E / �
  if(m.k==='crate')return m.wv===G.wave?['已开','这个补给宝箱本波开过了（下一波刷新）']:['开箱','补给宝箱 $'+Math.round(300*mods().shop)+'：随机枪械、重武器、近战武器或装备'];
  if(m.k==='ammo')return['补给','补给贩卖机 $400：补满身上枪的弹药（火箭筒/榴弹/弩除外）+ 1 颗手雷'];
  const pk=PERKS[m.k];if(PERK[m.k])return['已喝',pk.n+'（已拥有）'];return['购买',pk.n+' $'+pk.c+'：'+pk.d+(Object.keys(PERK).length>=4?'（最多 4 种）':'')]}
-function doUse(){if(P.mg)return dismount();if(P.dead||P.dn)return;if(nearDowned())return;const n=nearMG();if(n)return mount(n);if(stUse())return;const m=nearMach();if(!m)return;
+function doUse(){if(P.mg)return dismount();if(P.dead||P.dn)return;if(nearDowned())return;{const bg=nearBag();if(bg)return bagOpen(bg)}const n=nearMG();if(n)return mount(n);if(stUse())return;const m=nearMach();if(!m)return;
  if(m.k==='crane')useCrane();else if(m.k==='box')useBox();else if(m.k==='pap')usePaP();else if(m.k==='ammo')useAmmoV();else if(m.k==='crate')useCrate(m);else buyPerk(m.k)}
 function mgUI(){const tip=$('mgTip');const L=useLabel();
  if(P.mg){const m=P.mg;tip.innerHTML=`<div style="font-size:12px;margin-bottom:3px">${m.over?'<b style="color:#ff5a3a">过热！等待散热</b>':'枪管温度'}</div><div class="bar" style="width:180px;margin:0 auto"><i style="width:${m.heat*100}%;background:linear-gradient(90deg,#e8b040,#ff3a1a)"></i></div><div style="font-size:11px;opacity:.7;margin-top:3px">${L[1]}</div>`;tip.style.display=''}
@@ -2817,7 +2860,7 @@ function hurtP(d,from,attacker,hd,w){if(P.dead||P.safe||P.prot>0||G.state!=='pla
   const id=Math.abs(rel)<Math.PI/4?'dF':Math.abs(rel)>3*Math.PI/4?'dB':rel>0?'dL':'dR';const e=$(id);e.style.opacity=1;clearTimeout(e._t);e._t=setTimeout(()=>e.style.opacity=0,350)}
  if(P.hp<=0&&G.mode==='z'){if(P.mg)dismount();P.grab=P.pin=P.climb=null;goDown(attacker);hud();return}
  if(P.hp<=0){P.hp=0;if(P.mg)dismount();P.grab=P.pin=P.climb=null;P.dead=true;G.deaths++;sfx('ai_robot_damage_shutdown',.8,0,1,{must:true});playOnce(P.c,'death',1);P.guns.forEach(g=>{if(g)g.visible=false});closeShop();
-  if(G.mode==='pvp'){P.respT=P.zp?VZ.zResp:5;emitKill({k:attacker||'Z',v:NET.me,hd:hd?1:0,w:w|0})}else{emitKill({k:'Z',v:NET.me,hd:0,w:0});if(!NET.on)say('你已阵亡')}}
+  if(G.mode==='pvp'){try{bagMyDeath()}catch(e){}P.respT=P.zp?VZ.zResp:5;emitKill({k:attacker||'Z',v:NET.me,hd:hd?1:0,w:w|0})}else{emitKill({k:'Z',v:NET.me,hd:0,w:0});if(!NET.on)say('你已阵亡')}}
  hud()}
 function emitKill(o){nsend('kill',o);onKill(o)}
 function onKill(o){if(o.m&&o.m!==G.mid)return;addFeed(o);
@@ -2845,7 +2888,7 @@ function ffaSpawn(){const bx=(MAP.bx||40)-5,bz=(MAP.bz||40)-5,q=new T.Vector3();
  if(best)return best;const q2=MAP.pv?MAP.pv(Math.random()<.5?0:1):[0,0];return q2}
 function respawnBot(B){const s=B.team===0?1:-1;if(G.ffa){const q=ffaSpawn();B.pos.set(q[0],0,q[1]);B.yaw=rand(0,6.28)}else if(MAP.pv){const q=MAP.pv(B.team);B.pos.set(q[0],0,q[1])}else B.pos.set(s*rand(BAR-6.5,BAR-2.5),0,rand(-8,8));B.yaw=s>0?Math.PI/2:-Math.PI/2;B.hp=100;B.prot=2;setDead(B,false);B.ai.tgt=null;B.ai.goal=null}
 function hurtBot(B,d,k,hd,w){if(B.dead||B.prot>0)return;if(B.zp){d*=zcOf(B).res*VZ.bRes/VZ.zRes;const ka=actors().find(a=>a.id===k);zKnock(B.pos,ka?ka.pos:null,d,0,B)}B.hp-=d;B.c.flash=.08;if(B.ai)B.ai.scan=0;
- if(B.hp<=0){B.hp=0;setDead(B,true);B.respT=B.zp?VZ.zResp:5;emitKill({k,v:B.id,hd:hd?1:0,w:w|0})}}
+ if(B.hp<=0){B.hp=0;setDead(B,true);try{bagBotDeath(B)}catch(e){}B.respT=B.zp?VZ.zResp:5;emitKill({k,v:B.id,hd:hd?1:0,w:w|0})}}
 function chestOf(a,out){if(a.c&&a.c.custom)return a.c.core.getWorldPosition(out);const h=a.c&&boneW(a.c,'mixamorigspine2',out);if(h)return out;return out.set(a.pos.x,1.25,a.pos.z)}
 function canSee(from,a){const e=v1.set(from.x,1.5,from.z);const t=chestOf(a,new T.Vector3());const d=t.clone().sub(e);const L=d.length();d.divideScalar(L);return wallT(e,d,L)>=L-.4}
 function findEnemy(B){let best=null,bd=55;for(const a of actors()){if(a.dead||a.team===B.team||a.id===B.id)continue;const d=Math.hypot(a.pos.x-B.pos.x,a.pos.z-B.pos.z);if(d<bd&&canSee(B.pos,a)){bd=d;best=a}}
@@ -3022,7 +3065,7 @@ function enterRoom(code,host){netLeave();myName=($('nm').value||'').trim().slice
  LS.set('scqh-last',JSON.stringify({c:code,t:Date.now(),h:host?1:0}));
  Object.assign(NET,{on:true,host,me:netId(code),room:code,started:false,list:[],T0:Date.now(),team:(modeS==='vz'||modeS==='pvp')?vzSide:0,opt:{mode:modeS,diff:diffI,ai:aiS}});
  try{NET.tr=netTransport(code)}catch(e){NET.on=false;menuMsg(e.message);return}
- const Tr=NET.tr;Tr.on('p',onP);Tr.on('H',onH);Tr.on('kill',onKill);Tr.on('start',onStart);Tr.on('pz',o=>{if(o.m===G.mid)setHostPause(o.v)});Tr.on('crq',o=>{if(NET.host&&G.state==='play')pushEv(['crn',o.x,o.z,o.by])});Tr.on('end',p=>{if(p.m===G.mid)showEnd(p)});
+ const Tr=NET.tr;Tr.on('p',onP);Tr.on('H',onH);Tr.on('kill',onKill);Tr.on('bag',o=>{if(G.state==='play'&&bagOn())bagMake(o)});Tr.on('bagt',o=>{const b=BAGS.find(q=>q.id===o.id);if(b){b.it[o.j]=null;if(!b.it.some(Boolean))bagDel(b);else bagRender()}});Tr.on('bagp',o=>{const b=BAGS.find(q=>q.id===o.id);if(b){b.it.push(o.x);bagRender()}});Tr.on('start',onStart);Tr.on('pz',o=>{if(o.m===G.mid)setHostPause(o.v)});Tr.on('crq',o=>{if(NET.host&&G.state==='play')pushEv(['crn',o.x,o.z,o.by])});Tr.on('end',p=>{if(p.m===G.mid)showEnd(p)});
  Tr.on('zfx',e=>{if(G.state==='play'&&G.zt)zfxApply(e)});Tr.on('pmgx',o=>{const m=MGS[o.i];if(m&&m.pm)pmgDel(m)});Tr.on('zmap',o=>{if(!NET.host&&G.state==='play'&&o.m===G.mid)zoneGo(o)});Tr.on('th',e=>{if(G.state==='play'&&e[7]!==NET.me)spawnThrow(e)});Tr.on('gad',e=>{if(G.state==='play'&&e[0]!==NET.me)gadRemote(e)});Tr.on('gadv',e=>{RGV[e[0]]={l:!!e[1],s:!!e[2],g:!!e[3],d:!!e[4],n:!!e[5]}});Tr.on('rv',o=>{if(o.v===NET.me)reviveMe(o.by)});Tr.on('brk',o=>{if(!NET.host)return;const z=zById(o.z);if(z&&z.hold===o.p){z.hDmg=999}});Tr.on('opt',o=>{if(!NET.host){NET.opt=o;lobbyRender()}});Tr.on('team',o=>{});Tr.on('mv',o=>{if(!NET.host&&!NET.started&&o.r&&o.r!==NET.room)setTimeout(()=>{if(!NET.started){enterRoom(o.r,false);lbMsg('匹配成功！已并入更大的房间')}},250)});Tr.presence(onPresence);
  showLobby();lbMsg('连接中……');
  Tr.subscribe(st=>{if(st==='SUBSCRIBED'){Tr.track(myPres());if(MM.auto&&NET.host){MM.auto=false;setTimeout(()=>{if(G.state==='lobby'&&NET.host&&!NET.started){mmAd();hostStart();setTimeout(mmAd,1500)}},900)}lbMsg(host?'把房号或邀请链接发给朋友（最多 '+MAXP+' 人）':'已连上，等房主开始');lobbyRender()}
@@ -3048,7 +3091,7 @@ function hostTakeover(){NET.host=true;NET.lagShown=0;NET.lastH=performance.now()
  if(NET.opt&&NET.opt.pub){mmSetPub(true)}
  hudDirty=true;popTxt('房主已离开，你接手成为新房主');say&&say('你成为新房主')}
 // 联机版本检查：版本不一样时天气、女鬼、怪物种类都会对不上，所以旧版本的一方自动刷新到最新版再进房
-const GVER='v182';function verN(v){return parseInt(String(v||'').replace(/\D/g,''))||0}
+const GVER='v183';function verN(v){return parseInt(String(v||'').replace(/\D/g,''))||0}
 function verMismatch(v){if(G.verMsg)return;G.verMsg=1;const newer=verN(v)>verN(GVER);
  if(newer){menuMsg('房主的游戏是新版本，正在为你更新……');lbMsg&&lbMsg('房主的游戏是新版本，正在为你更新……');const room=NET.room;setTimeout(async()=>{try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.href=location.pathname+'?room='+room+'&up='+Date.now()},1200)}
  else{lbMsg&&lbMsg('房主的游戏版本较旧（'+v+'），请房主刷新游戏后再开始');G.verMsg=0}}
@@ -3320,6 +3363,7 @@ function update(dt){if(G.introT>0)G.introT-=dt;if(P.wake>0){wakeFrame(dt);P.whF=
    else meleeInHand(P.c,kn)}
   else if(KNIFE)KNIFE.visible=false}
  {const km=(P.knife>0||G.mh)&&KNIFE&&KNIFE.visible;P.c.fpK=km&&FPV;const gv=km?KNIFE:gunOf(P.guns,G.cur);const md=P.dead||P.thr>0||P.wake>0||!(gv&&gv.visible)?0:km?3:(P.c.lqM||0);liqFrame(P.c,md,gv,dt,true);P.c.lqM=0}
+ try{bagFrame(dt)}catch(e){}
  try{bkSync(P.c,bkList(),G.cur,G.mh,!P.dead&&!FPV&&!P.mg&&!P.zp&&G.state!=='menu')}catch(e){}
  if(P.thr>0)P.thr-=dt;
  updBox(dt);updPaP(dt);updPU(dt);updThrows(dt);gadUpd(dt);
