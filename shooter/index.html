@@ -1790,7 +1790,7 @@ function rvFrame(dt){if(!P.rv||G.state!=='play'||P.dead){if(RVS.was){RVS.was=fal
  const me=P.pos,ffa=G.ffa,T0=[];const used=new Set();
  // 目标：敌人 / 队友 / 物资
  for(const z of G.zs){if(z.dead||!z.c)continue;const p=z.c.wrap.position;const d=Math.hypot(p.x-me.x,p.z-me.z);if(d>70)continue;T0.push({k:'en',n:tz((ZT[z.type]&&ZT[z.type].name)||'丧尸'),x:p.x,y:z.y||p.y||0,z:p.z,h:(ZT[z.type]&&ZT[z.type].h)||1.8,d,obj:z.c.wrap,hp:z.hp/(z.max||z.hp||1)})}
- for(const id in HUM){const H=HUM[id];if(H.dead||!H.c)continue;const en=ffa||H.team!==P.team;const p=H.pos;const d=Math.hypot(p.x-me.x,p.z-me.z);if(d>(en?80:150))continue;T0.push({k:en?'en':'al',n:H.name+(H.zp?' · '+(LANG==='en'?((ZC[H.zc]||{}).en||'Zombie'):((ZC[H.zc]||{}).n||'丧尸')):''),x:p.x,y:p.y||0,z:p.z,h:H.zp?2:1.9,d,obj:H.c.wrap,hp:H.hp/100})}
+ for(const id in HUM){const H=HUM[id];if(H.dead||!H.c)continue;const en=ffa||H.team!==P.team;const p=H.pos;const d=Math.hypot(p.x-me.x,p.z-me.z);if(d>(en?80:150))continue;if(en&&G.mode==='pvp'){const nw=performance.now();if(!(H._rvT>nw)){H._rvT=nw+150;const e=camera.position,t=new T.Vector3(p.x,(p.y||0)+1.2,p.z),dv=t.clone().sub(e),L=dv.length();dv.divideScalar(L);H._rvV=wallT(e.clone(),dv,L)>=L-.4}if(!H._rvV)continue}T0.push({k:en?'en':'al',n:H.name+(H.zp?' · '+(LANG==='en'?((ZC[H.zc]||{}).en||'Zombie'):((ZC[H.zc]||{}).n||'丧尸')):''),x:p.x,y:p.y||0,z:p.z,h:H.zp?2:1.9,d,obj:H.c.wrap,hp:H.hp/100})}
  for(const it of rvItems()){const d=Math.hypot(it.x-me.x,it.z-me.z);if(d>45)continue;T0.push({k:'it',n:it.n,x:it.x,y:it.y,z:it.z,h:it.h,d,obj:it.g})}
  T0.sort((a,b)=>a.d-b.d);
  // 轮廓
@@ -3138,7 +3138,7 @@ function hostTakeover(){NET.host=true;NET.lagShown=0;NET.lastH=performance.now()
  if(NET.opt&&NET.opt.pub){mmSetPub(true)}
  hudDirty=true;popTxt('房主已离开，你接手成为新房主');say&&say('你成为新房主')}
 // 联机版本检查：版本不一样时天气、女鬼、怪物种类都会对不上，所以旧版本的一方自动刷新到最新版再进房
-const GVER='v186';function verN(v){return parseInt(String(v||'').replace(/\D/g,''))||0}
+const GVER='v187';function verN(v){return parseInt(String(v||'').replace(/\D/g,''))||0}
 function verMismatch(v){if(G.verMsg)return;G.verMsg=1;const newer=verN(v)>verN(GVER);
  if(newer){menuMsg('房主的游戏是新版本，正在为你更新……');lbMsg&&lbMsg('房主的游戏是新版本，正在为你更新……');const room=NET.room;setTimeout(async()=>{try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.href=location.pathname+'?room='+room+'&up='+Date.now()},1200)}
  else{lbMsg&&lbMsg('房主的游戏版本较旧（'+v+'），请房主刷新游戏后再开始');G.verMsg=0}}
