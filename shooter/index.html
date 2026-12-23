@@ -1130,7 +1130,7 @@ function swapBuildings(){const L=[];scene.traverse(o=>{if(o.isMesh&&o.userData.b
   const o=src.clone(true),b=new T.Box3().setFromObject(o),sz=b.getSize(new T.Vector3());o.scale.set(B.w*1.03/sz.x,B.h/sz.y,B.d*1.03/sz.z);applyTint(o,TINT.bld,me.position.x*3.1+me.position.z*7.7);
   o.position.set(-(b.min.x+b.max.x)/2*o.scale.x,-b.min.y*o.scale.y-B.h/2,-(b.min.z+b.max.z)/2*o.scale.z);me.add(o);me.material=BLDHIDE;me.userData.sw=1;me.castShadow=false}}
 let SHF=0;// 阴影每 2 帧更新一次
-function perfTune(){const bx=new T.Box3(),sz=new T.Vector3();scene.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh||!o.castShadow)return;for(let p=o.parent;p;p=p.parent){if(p.userData.bld||p.userData.env2){o.castShadow=false;return}}
+function perfTune(){const bx=new T.Box3(),sz=new T.Vector3();scene.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh||!o.castShadow)return;let vh=false;for(let p=o.parent;p;p=p.parent)if(p.userData.veh){vh=true;break}if(!vh)for(let p=o.parent;p;p=p.parent){if(p.userData.bld||p.userData.env2){o.castShadow=false;return}}
  // 小杂物（垃圾袋、砖块、碎片）影子几乎看不见但很费：不投影
  if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();bx.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).getSize(sz);if(Math.max(sz.x,sz.y,sz.z)<.7)o.castShadow=false})}
 // 远处（>22 米）的丧尸不投影子，近处照常
@@ -1208,7 +1208,7 @@ function derelict(sd){if(!MAP)return;try{envBig(sd)}catch(e){console.warn("envBi
  const inst=(geo,m,n,r,edge,fn)=>{const im=new T.InstancedMesh(geo,m,n);let c=0;for(let i=0;i<n;i++){const p=spot(r,edge);if(!p)continue;d.position.set(p[0],0,p[1]);d.rotation.set(0,R()*6.283,0);d.scale.set(1,1,1);fn(d,c);d.updateMatrix();im.setMatrixAt(c++,d.matrix)}im.count=c;im.instanceMatrix.needsUpdate=true;im.frustumCulled=false;im.receiveShadow=true;scene.add(im);return im};
  const lo=TOUCH?.5:1;
  inst(A.wg,A.wm,0,.25,true,o=>{const k=.22+R()*.4;o.scale.set(k*(1.2+R()*.8),k,k*(1.2+R()*.8))});
- inst(A.fl,A.sm,Math.round(60*lo),.2,false,(o,c)=>{const k=2+R()*4.5;o.scale.set(k,1,k*(.6+R()*.6));o.position.y=.012+c*.0004});
+ // 地上的随机污渍已拿掉：上面没东西的深色圆斑看起来像影子（墙上的雨水污痕保留）
  inst(A.fl,A.pm,Math.round(70*lo),.2,false,(o,c)=>{const k=.22+R()*.3;o.scale.set(k,1,k);o.position.y=.02+c*.0003});
  // 墙上的爬藤和雨水污痕：只贴在朝向场地的高墙上
  {const VN=Math.round(180*lo),SN=Math.round(90*lo),vi=new T.InstancedMesh(A.vg,A.vm,VN),si=new T.InstancedMesh(A.vg,A.sm,SN);let vc=0,sc=0;
@@ -1288,7 +1288,11 @@ function placeProp(n,x,z,ry,len,collide,y=0){const src=PROPS[n];if(!src)return n
  const F=src.userData.env2?PFIT[n]:null;if(F&&F.hu)k=F.hu/sz.y;let kx=k,ky=k,kz=k;if(F&&F.h)ky=F.h/sz.y;if(F&&F.w){if(sz.x<sz.z)kx=F.w/sz.x;else kz=F.w/sz.z}
  o.scale.set(o.scale.x*kx,o.scale.y*ky,o.scale.z*kz);
  const g=new T.Group();g.add(o);o.position.set(-(b.min.x+b.max.x)/2*kx,-b.min.y*ky,-(b.min.z+b.max.z)/2*kz);g.position.set(x,y,z);g.rotation.y=ry;scene.add(g);
- if(collide){const veh=/vehicle|bus|truck|forklift|container/.test(n);addColO(x,z,sz.x*kx/2*(veh?.93:.97),sz.z*kz/2*(veh?.93:.97),y+sz.y*ky,ry,{rs:veh?.12:0,y0:y});if(DYN&&!/container|vending|^eb_/.test(n))BRK.push({g,c:COL[COL.length-1],veh:veh?1:0,x,z,y,r:len*.5,dead:0,ry,hx:sz.x*kx/2*(veh?.93:.97),hz:sz.z*kz/2*(veh?.93:.97),ht:sz.y*ky,rs:veh?.12:0,w:veh?3:(len>1.6||sz.y*ky>1.3)?2:1})}if(/vehicle|bus|forklift/.test(n))wreck(g,x,z);return g}
+ if(collide){const veh=/vehicle|bus|truck|forklift|container/.test(n);addColO(x,z,sz.x*kx/2*(veh?.93:.97),sz.z*kz/2*(veh?.93:.97),y+sz.y*ky,ry,{rs:veh?.12:0,y0:y});if(DYN&&!/container|vending|^eb_/.test(n))BRK.push({g,c:COL[COL.length-1],veh:veh?1:0,x,z,y,r:len*.5,dead:0,ry,hx:sz.x*kx/2*(veh?.93:.97),hz:sz.z*kz/2*(veh?.93:.97),ht:sz.y*ky,rs:veh?.12:0,w:veh?3:(len>1.6||sz.y*ky>1.3)?2:1})}if(/vehicle|bus|forklift/.test(n)){wreck(g,x,z);g.userData.veh=1;contactSh(g,sz.x*kx,sz.z*kz,y)}return g}
+// 车底贴地暗影：车底下压暗一块，车不再像浮在湿地面上（一块贴图，几乎不耗效能）
+let CSH=null;function contactSh(g,w,d,y){if(!CSH){const tex=ctex(128,(c,s)=>{const id=c.createImageData(s,s);for(let j=0;j<s;j++)for(let i=0;i<s;i++){const u=Math.abs(i/(s-1)*2-1),v=Math.abs(j/(s-1)*2-1);const r=Math.pow(Math.pow(u,3)+Math.pow(v,3),1/3);let a=Math.max(0,Math.min(1,(1-r)/.5));a=a*a*(3-2*a);id.data[(j*s+i)*4+3]=Math.round(255*a)}c.putImageData(id,0,0)});
+ const geo=new T.PlaneGeometry(1,1);geo.rotateX(-Math.PI/2);CSH={geo,m:new T.MeshBasicMaterial({map:tex,color:0,transparent:true,opacity:.88,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})}}
+ const s=new T.Mesh(CSH.geo,CSH.m);s.scale.set(w*1.3,1,d*1.25);s.position.y=y-g.position.y+.02;s.renderOrder=1;s.castShadow=false;s.receiveShadow=false;s.userData.csh=1;g.add(s)}
 function groundH(p,r,y){let g=MAP&&MAP.th?MAP.th(p.x,p.z):0;for(const c of COL){if(!c.p)continue;const b=c.b,h=b.max.y;if(h>y+.36||h<=g)continue;if(p.x+r>b.min.x&&p.x-r<b.max.x&&p.z+r>b.min.z&&p.z-r<b.max.z){const L=obL(c.o,p.x,p.z);if(Math.abs(L.x)<c.o.hx+r&&Math.abs(L.z)<c.o.hz+r)g=h}}return g}
 function pushOut(p,r,who,y=0){for(const c of COL){if(who==='z'&&!c.z||who==='p'&&!c.p)continue;const b=c.b;if(b.max.y<=y+.35||y+1.75<b.min.y)continue;
  if(p.x+r<=b.min.x||p.x-r>=b.max.x||p.z+r<=b.min.z||p.z-r>=b.max.z)continue;const q=c.o;const L=obL(q,p.x,p.z);const lx=L.x,lz=L.z;
@@ -2828,7 +2832,7 @@ function updWeather(dt){let wantRain=0,tank=0,mut=0;for(const z of G.zs){if(z.de
  if((MAP||{}).env&&MAP.env.rain)wantRain=1;if(G.state!=='play')wantRain=0,tank=0;WX.rain+=(wantRain-WX.rain)*Math.min(1,dt*.6);
  if(!!wantRain!==!!WX.was){WX.was=wantRain;rainSound(!!wantRain);if(wantRain)popTxt('下雨了……')}
  rainPts.material.opacity=.55*WX.rain;rainPts.visible=WX.rain>.02;if(rainPts.visible){rainPts.position.set(camera.position.x,0,camera.position.z);for(let i=0;i<RN;i++){rPos[i*3+1]-=dt*14;if(rPos[i*3+1]<0)rPos[i*3+1]+=18}rGeo.attributes.position.needsUpdate=true}
- const EV=(MAP||MAPS.cross).env;scene.fog.density=EV.fog*(GFX&&!EV.dark?.5:1)+.014*WX.rain;let si=EV.sun*(1-.55*WX.rain),hi=EV.hemi*(1-.4*WX.rain);
+ const EV=(MAP||MAPS.cross).env;const LKW=LK()||LK0;scene.fog.density=(EV.fog*(GFX&&!EV.dark?.5:1)+.014*WX.rain)*(LKW.fd||1);let si=EV.sun*(LKW.sun||1)*(1-.55*WX.rain),hi=EV.hemi*(LKW.hemi||1)*(1-.4*WX.rain);
  if(WX.rain>.5){WX.thunderT-=dt;if(WX.thunderT<=0){WX.thunderT=rand(6,14);WX.light=.25;if(AC)setTimeout(()=>{noise(90,2.5,.6);noise(400,.6,.3)},rand(200,900))}}
  if(WX.light>0){WX.light-=dt;si+=4*Math.max(0,WX.light);hi+=2*Math.max(0,WX.light)}
  if(WX.flick>0){WX.flick-=dt;const on=(performance.now()/90|0)%3!==0;si*=on?.15:1;hi*=on?.3:1;amb.color.setHex(on?0xff2010:0x404048);amb.intensity=on?.9:.25}else if(EV.emerg){const fl=(performance.now()/1000)%2.4<1.4;amb.color.setHex(0xff2414);amb.intensity=fl?.55:.18}else{amb.color.setHex(EV.night?0x283048:0x404048);amb.intensity=EV.night?.08:.25}
@@ -3138,7 +3142,7 @@ function hostTakeover(){NET.host=true;NET.lagShown=0;NET.lastH=performance.now()
  if(NET.opt&&NET.opt.pub){mmSetPub(true)}
  hudDirty=true;popTxt('房主已离开，你接手成为新房主');say&&say('你成为新房主')}
 // 联机版本检查：版本不一样时天气、女鬼、怪物种类都会对不上，所以旧版本的一方自动刷新到最新版再进房
-const GVER='v188';function verN(v){return parseInt(String(v||'').replace(/\D/g,''))||0}
+const GVER='v189';function verN(v){return parseInt(String(v||'').replace(/\D/g,''))||0}
 function verMismatch(v){if(G.verMsg)return;G.verMsg=1;const newer=verN(v)>verN(GVER);
  if(newer){menuMsg('房主的游戏是新版本，正在为你更新……');lbMsg&&lbMsg('房主的游戏是新版本，正在为你更新……');const room=NET.room;setTimeout(async()=>{try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.href=location.pathname+'?room='+room+'&up='+Date.now()},1200)}
  else{lbMsg&&lbMsg('房主的游戏版本较旧（'+v+'），请房主刷新游戏后再开始');G.verMsg=0}}
@@ -3706,6 +3710,40 @@ document.addEventListener('touchend',tEnd);document.addEventListener('touchcance
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!NET.on)pause(true)});
 
 // ================= 写实画面：天空 / 环境反射 / 后期（泛光·调色·暗角·颗粒）/ 法线贴图 / 血肉与弹着 =================
+// ---------- 地图风格表：每张地图一套天空 / 雾 / 低雾 / 积水 / 调色（只改画面，不改玩法；省电画质不启用） ----------
+// hor 地平线 zen 天顶 sunc 阳光 fog 雾色 fd 雾浓度倍率 mist[浓度,高度衰减,起点高] mc 低雾颜色 sc 逆光雾[颜色,强度] wet 积水 sh/hi 暗部/亮部偏色
+const LK0={sh:[-.014,.002,.022],hi:[.022,.008,-.018]};
+const LOOKS={
+ cross:{hor:0x8a7258,zen:0x1c2732,sunc:0xffb27a,cov:.62,fog:0x4e4a46,mist:[.012,.5,0],mc:0x6a6058,sc:[0xffa866,.75],wet:.8,sh:[-.02,-.002,.02],hi:[.05,.012,-.035],con:.5,sat:.98,bl:.7,sun:1.7,hemi:.9,ex:1.08},
+ plaza:{hor:0x14233a,zen:0x040812,sunc:0x5a78b0,cov:.5,fog:0x0b1626,fd:.8,mist:[.02,.55,0],mc:0x1a2c44,sc:[0x3a5a90,.35],wet:.9,sh:[-.012,.0,.02],hi:[.05,.014,-.03],con:.35,sat:1.0,bl:.95,sun:4.5,hemi:3.2,lamp:2.4,ex:1.15},
+ docks:{hor:0x76898c,zen:0x3c4c52,sunc:0xd8e6e2,cov:.7,fog:0x5f7276,fd:.8,mist:[.03,.45,0],mc:0x8fa3a4,sc:[0xcfe0d8,.45],wet:.7,sh:[-.012,.004,.012],hi:[.03,.018,-.02],con:.4,sat:.95,bl:.75,sun:1.25,hemi:.95,lamp:2.2,ex:1.08},
+ subway:{fog:0x070d0e,fd:.75,mist:[.03,.9,0],mc:0x14211f,wet:.5,sh:[-.012,.006,.006],hi:[.02,.03,-.012],con:.4,sat:1,bl:1,lamp:1.7,ex:1.25},
+ bridge:{hor:0x7a9098,zen:0x2c3b46,sunc:0xa8c4d0,cov:.5,fog:0x44565e,mist:[.014,.5,0],mc:0x5c7078,sc:[0x9fc0cc,.12],wet:1,sh:[-.012,.002,.016],hi:[.045,.018,-.026],con:.4,sat:1,bl:.75,sun:1.6,hemi:1.2,ex:1.3},
+ mall:{hor:0x9aa08c,zen:0x46525a,sunc:0xfff0cc,cov:.5,fog:0x6d746a,mist:[.012,.4,0],mc:0x8f9688,sc:[0xfff0c8,.6],wet:.45,sh:[-.02,.004,.012],hi:[.04,.024,-.03],con:.55,sat:1,bl:.65,sun:2.1,hemi:.6,ex:1.02},
+ gas:{hor:0xe08a48,zen:0x5a3622,sunc:0xff8f45,cov:.46,fog:0x9a5a34,fd:.85,mist:[.014,.35,0],mc:0xb87444,sc:[0xffa050,.95],wet:0,sh:[-.008,-.004,.014],hi:[.05,.012,-.055],con:.55,sat:1.05,bl:.85,sun:2,hemi:.55,lamp:2,ex:.95},
+ shelter:{hor:0x56728a,zen:0x1e2d3e,sunc:0x9cc0e0,cov:.52,fog:0x1c2c3c,mist:[.014,.5,0],mc:0x34495c,sc:[0x7ab0d8,.1],wet:1,sh:[-.024,-.002,.028],hi:[.045,.016,-.03],con:.5,sat:1,bl:.95,sun:1.2,hemi:.8,lamp:3.2,ex:1.08},
+ highland:{hor:0x101c30,zen:0x03060d,sunc:0x5070a8,cov:.5,fog:0x0b1422,mist:[.012,.4,0],mc:0x18283c,sc:[0x34507c,.3],wet:.55,sh:[-.012,0,.02],hi:[.05,.014,-.03],con:.35,sat:1,bl:.95,sun:2.2,hemi:1.8,ex:1.12}};
+function LK(){return window.POL_OFF||!MAP||!GFX||GFX.q<1?null:LOOKS[MAP.id]||null}
+// 高度雾 + 逆光雾：接在 three.js 自带的雾后面，全场景共用三组参数
+const HFU={a:{x:0,y:1,z:0,w:0},c:{x:0,y:0,z:0,w:0},d:{x:0,y:1,z:0,w:0},s:{x:0,y:0,z:0,w:0},p:{x:0,y:0,z:0,w:0}};
+{const C=T.ShaderChunk;C.fog_pars_vertex=C.fog_pars_vertex.replace('varying float vFogDepth;','varying float vFogDepth;varying vec3 vFP;');
+ C.fog_vertex=C.fog_vertex.replace('vFogDepth = - mvPosition.z;','vFogDepth = - mvPosition.z;vFP=mvPosition.xyz*mat3(viewMatrix)+cameraPosition;');
+ C.fog_pars_fragment=C.fog_pars_fragment.replace('varying float vFogDepth;','varying float vFogDepth;varying vec3 vFP;uniform vec4 uHFa,uHFc,uHFd,uHFs;');
+ C.fog_fragment=C.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );',
+ 'float hfm=1.-exp(-uHFa.x*exp(-max(vFP.y-uHFa.z,0.)*uHFa.y)*max(vFogDepth-3.,0.));float hfs=uHFd.w*pow(max(dot(normalize(vFP-cameraPosition),uHFd.xyz),0.),5.);vec3 hfc=fogColor+uHFs.rgb*hfs;gl_FragColor.rgb=mix(gl_FragColor.rgb,hfc,fogFactor);gl_FragColor.rgb=mix(gl_FragColor.rgb,uHFc.rgb+uHFs.rgb*hfs*.5,clamp(hfm*(1.-fogFactor),0.,.8));');
+ for(const k of['standard','physical','lambert','phong','toon']){const u=T.ShaderLib[k]&&T.ShaderLib[k].uniforms;if(u){u.uHFa={value:HFU.a};u.uHFc={value:HFU.c};u.uHFd={value:HFU.d};u.uHFs={value:HFU.s}}}}
+const _lc=new T.Color();
+function lookU(L){const v=(o,h)=>{_lc.setHex(h);o.x=_lc.r;o.y=_lc.g;o.z=_lc.b};const m=L&&L.mist;HFU.a.x=m?m[0]:0;HFU.a.y=m?m[1]:1;HFU.a.z=MAP&&MAP.id==='highland'&&typeof HLD!=='undefined'?HLD.Y:m?m[2]:0;if(m)v(HFU.c,L.mc);
+ const d=skyU.uSun.value;HFU.d.x=d.x;HFU.d.y=d.y*.35;HFU.d.z=d.z;const q=Math.hypot(HFU.d.x,HFU.d.y,HFU.d.z)||1;HFU.d.x/=q;HFU.d.y/=q;HFU.d.z/=q;HFU.d.w=L&&L.sc?L.sc[1]:0;if(L&&L.sc)v(HFU.s,L.sc[0]);HFU.p.x=L?L.wet||0:0;HFU.p.y=L?1:0}
+// 地面：不规则积水（噪声生成，不是圆片）+ 远处压平法线，去掉噪点一样的反光
+function wetGround(m){if(!m||!m.isMeshStandardMaterial||m.userData.pud)return;m.userData.pud=1;const prev=m.onBeforeCompile,pk=m.customProgramCacheKey;const k0=pk?pk.call(m):'';m.customProgramCacheKey=()=>'pud'+k0;
+ m.onBeforeCompile=(sh,r)=>{prev&&prev.call(m,sh,r);sh.uniforms.uPud={value:HFU.p};
+  sh.fragmentShader='uniform vec4 uPud;float pdK=0.;float pdH(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}float pdN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(pdH(i),pdH(i+vec2(1.,0.)),f.x),mix(pdH(i+vec2(0.,1.)),pdH(i+vec2(1.,1.)),f.x),f.y);}\n'+
+   sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n#ifdef USE_FOG\n{vec2 q=vFP.xz;float n=pdN(q*.16)*.5+pdN(q*.43+7.)*.3+pdN(q*1.7)*.14+pdN(q*5.)*.06;float g=dot(diffuseColor.rgb,vec3(.33));pdK=smoothstep(.52,.57,n+(.12-g)*.25)*uPud.x;float damp=smoothstep(.4,.58,n)*uPud.x;diffuseColor.rgb*=mix(1.,.62,damp)*mix(1.,.45,pdK);}\n#endif')
+   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor,max(roughnessFactor,.72),uPud.y),.17,pdK);')
+   .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directSpecular*=mix(1.,.16,pdK);')
+   .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(mix(normal,normalize(vNormal),max(pdK*.97,uPud.y*smoothstep(5.,26.,vViewPosition.z)*.9)));')};m.needsUpdate=true}
+
 GFX=(()=>{
  let q=(()=>{const s=LS.get('scqh-gfx');return s==null?(TOUCH?1:2):clamp(+s||0,0,2)})();
  const hf=renderer.capabilities.isWebGL2?renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float'):renderer.extensions.has('EXT_color_buffer_half_float');
@@ -3731,6 +3769,7 @@ GFX=(()=>{
   if(dark){fogBase.setHex(E.col);skyU.uHor.value.setHex(E.col);skyU.uZen.value.setHex(E.col);skyU.uSunC.value.setHex(0)}
   else if(E.night){skyU.uHor.value.setHex(0x070a12);skyU.uZen.value.setHex(0x010205);skyU.uSunC.value.setHex(0x2a3248);skyU.uCov.value=.55;fogBase.setHex(0x070a10);sun.color.setHex(0x7f90c8)}
   else{skyU.uHor.value.setHex(S.hor);skyU.uZen.value.setHex(S.zen);skyU.uSunC.value.setHex(S.sun);skyU.uCov.value=S.cov;fogBase.setHex(S.hor).multiplyScalar(.9);sun.color.setHex(S.sun)}
+  {const L=LK();if(L&&!dark){if(L.hor!=null)skyU.uHor.value.setHex(L.hor);if(L.zen!=null)skyU.uZen.value.setHex(L.zen);if(L.sunc!=null){skyU.uSunC.value.setHex(L.sunc);if(!E.night)sun.color.setHex(L.sunc)}if(L.cov!=null)skyU.uCov.value=L.cov}if(L&&L.fog!=null)fogBase.setHex(L.fog);lookU(L)}
   scene.fog.color.copy(fogBase);if(scene.background&&scene.background.isColor)scene.background.copy(fogBase);
   // 地图尽头的黑幕改成雾色，和天空接上
   for(const o of MAPOBJ)if(o.isMesh&&o.material&&o.material.isMeshBasicMaterial&&o.material.fog===false&&!o.material.map){o.userData.edge=1;o.material.color.copy(skyU.uHor.value);if(!dark){o.material.alphaMap=TX_FADE;o.material.transparent=true;o.material.depthWrite=false;o.material.needsUpdate=true}}
@@ -3827,15 +3866,15 @@ GFX=(()=>{
  const mk=(fs,u)=>new T.ShaderMaterial({vertexShader:VS,fragmentShader:fs,uniforms:u,depthTest:false,depthWrite:false,toneMapped:false});
  const mBright=mk('varying vec2 vUv;uniform sampler2D t;uniform vec2 px;uniform float ex;void main(){vec3 c=(texture2D(t,vUv+px*vec2(-1.,-1.)).rgb+texture2D(t,vUv+px*vec2(1.,-1.)).rgb+texture2D(t,vUv+px*vec2(-1.,1.)).rgb+texture2D(t,vUv+px*vec2(1.,1.)).rgb)*.25*ex;c=min(c,vec3(12.));float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.78,1.5,l),1.);}',{t:{value:null},px:{value:new T.Vector2()},ex:{value:1}});
  const mBlur=mk('varying vec2 vUv;uniform sampler2D t;uniform vec2 d;void main(){vec3 c=texture2D(t,vUv).rgb*.227027;c+=(texture2D(t,vUv+d*1.3846).rgb+texture2D(t,vUv-d*1.3846).rgb)*.316216;c+=(texture2D(t,vUv+d*3.2308).rgb+texture2D(t,vUv-d*3.2308).rgb)*.070270;gl_FragColor=vec4(c,1.);}',{t:{value:null},d:{value:new T.Vector2()}});
- const fU={t:{value:null},b:{value:null},b2:{value:null},res:{value:new T.Vector2()},uT:{value:0},ex:{value:1},bl:{value:.55},gr:{value:.022},vg:{value:.42},ca:{value:0},sat:{value:.9},nv:{value:0}};
- const mFinal=mk('varying vec2 vUv;uniform sampler2D t,b,b2;uniform vec2 res;uniform float uT,ex,bl,gr,vg,ca,sat,nv;'+
+ const fU={t:{value:null},b:{value:null},b2:{value:null},res:{value:new T.Vector2()},uT:{value:0},ex:{value:1},bl:{value:.55},gr:{value:.022},vg:{value:.42},ca:{value:0},sat:{value:.9},nv:{value:0},gs:{value:new T.Vector3(-.014,.002,.022)},gh:{value:new T.Vector3(.022,.008,-.018)},con:{value:.3}};
+ const mFinal=mk('varying vec2 vUv;uniform sampler2D t,b,b2;uniform vec2 res;uniform float uT,ex,bl,gr,vg,ca,sat,nv,con;uniform vec3 gs,gh;'+
   'vec3 rrt(vec3 v){vec3 a=v*(v+.0245786)-.000090537;vec3 b=v*(.983729*v+.4329510)+.238081;return a/b;}'+
   'vec3 aces(vec3 c){const mat3 mi=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777);const mat3 mo=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);c*=1./.6;c=mi*c;c=rrt(c);c=mo*c;return clamp(c,0.,1.);}'+
   'float hh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}'+
   'void main(){vec2 c=vUv-.5;float r2=dot(c,c);vec3 col;'+
   '\n#ifdef CA\ncol.r=texture2D(t,vUv+c*ca*r2).r;col.g=texture2D(t,vUv).g;col.b=texture2D(t,vUv-c*ca*r2).b;\n#else\ncol=texture2D(t,vUv).rgb;\n#endif\n'+
   'col+=(texture2D(b,vUv).rgb*.6+texture2D(b2,vUv).rgb*.4)*bl/ex;col=aces(col*ex);'+
-  'float l=dot(col,vec3(.2126,.7152,.0722));col=mix(vec3(l),col,sat);col+=vec3(-.014,.002,.022)*(1.-l)+vec3(.022,.008,-.018)*l;col=mix(col,col*col*(3.-2.*col),.3);'+
+  'float l=dot(col,vec3(.2126,.7152,.0722));col=mix(vec3(l),col,sat);col+=gs*(1.-l)+gh*l;col=max(col,vec3(0.));col=mix(col,col*col*(3.-2.*col),con);'+
   'if(nv>0.){float L=dot(col,vec3(.3,.59,.11));L=pow(clamp(L*5.,0.,1.),.7);float ns=hh(vUv*res*.5+fract(uT*7.)*53.)-.5;L=clamp(L+ns*.16+.025,0.,1.);float sl=.93+.07*sin(vUv.y*res.y*1.6+uT*30.);vec3 g=vec3(.28,1.,.36)*L*sl+vec3(.0,.03,.01);vec2 ca2=c*vec2(res.x/res.y,1.);float ring=smoothstep(.36,.3,dot(ca2,ca2));col=mix(col,g*ring,nv);}'+
   'col*=1.-vg*smoothstep(.12,.8,r2*1.7);col=mix(col*12.92,1.055*pow(max(col,vec3(1e-5)),vec3(.41666))-.055,step(.0031308,col));'+
   'col+=(hh(vUv*res+fract(uT)*91.7)-.5)*gr;gl_FragColor=vec4(col,1.);}',fU);
@@ -3855,7 +3894,8 @@ GFX=(()=>{
   if(q===0){if(renderer.toneMapping!==T.ACESFilmicToneMapping)renderer.toneMapping=T.ACESFilmicToneMapping;renderer.setRenderTarget(null);renderer.render(scene,camera);return}
   if(renderer.toneMapping!==T.NoToneMapping)renderer.toneMapping=T.NoToneMapping;
   alloc();renderer.setRenderTarget(rt);renderer.render(scene,camera);
-  const ex=renderer.toneMappingExposure;mBright.uniforms.t.value=rt.texture;mBright.uniforms.px.value.set(1/W,1/H);mBright.uniforms.ex.value=ex;pass(mBright,rA);
+  const LKN=LK()||LK0;fU.gs.value.fromArray(LKN.sh||LK0.sh);fU.gh.value.fromArray(LKN.hi||LK0.hi);fU.con.value=LKN.con||.3;fU.sat.value=LKN.sat||.9;fU.bl.value=LKN.bl||.55;fU.vg.value=LKN.vg||.42;
+  const ex=renderer.toneMappingExposure*(LKN.ex||1);mBright.uniforms.t.value=rt.texture;mBright.uniforms.px.value.set(1/W,1/H);mBright.uniforms.ex.value=ex;pass(mBright,rA);
   mBlur.uniforms.t.value=rA.texture;mBlur.uniforms.d.value.set(1/rA.width,0);pass(mBlur,rB);mBlur.uniforms.t.value=rB.texture;mBlur.uniforms.d.value.set(0,1/rA.height);pass(mBlur,rA);
   mBlur.uniforms.t.value=rA.texture;mBlur.uniforms.d.value.set(1.5/rC.width,0);pass(mBlur,rC);mBlur.uniforms.t.value=rC.texture;mBlur.uniforms.d.value.set(0,1.5/rC.height);pass(mBlur,rD);
   fU.t.value=rt.texture;fU.b.value=rA.texture;fU.b2.value=rD.texture;fU.uT.value=tAll;fU.ex.value=ex;fU.nv.value=P.nvg?1:0;pass(mFinal,null);
@@ -4443,7 +4483,45 @@ function menuFrame(dt){const M=MSC;if(!M||!M.bot)return false;M.t+=dt;const c=M.
  const hf=$('hudFrame');if(hf&&!wide){hf.style.display='none'}else if(hf&&hf.style.display!=='none'||hf&&!$('menu').classList.contains('hid')){const cw=innerWidth,ch=innerHeight,pr=v=>{const q=new T.Vector3(...v).project(M.cam);return[(q.x+1)/2*cw,(1-q.y)/2*ch]};
   const a=pr([0,-.05,0]),b=pr([0,2.05,0]),h=a[1]-b[1],w=h*.78,cx=(a[0]+b[0])/2;hf.style.left=(cx-w/2)+'px';hf.style.top=(b[1]-h*.06)+'px';hf.style.width=w+'px';hf.style.height=(h*1.1)+'px';hf.style.right='auto'}
  return true}
-let FPSC={n:0,t:0,last:0};function loop(now){requestAnimationFrame(loop);if(now&&FPSC.last&&now-FPSC.last<1000/62)return;FPSC.last=now||performance.now();let dt=clock.getDelta();dt=Math.min(dt,.05);
+// ---------- 灯光氛围：光锥、光晕、灯具、丧尸红眼（所有地图共用，不改玩法） ----------
+const HLX=(()=>{const grp=new T.Group();grp.name='hlx';let cur=null,off0=null;const lamps=new Map(),eyes=new Map(),pls=[];
+ const glowTex=ctex(64,(g,s)=>{const r=g.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.12,'rgba(255,255,255,.6)');r.addColorStop(.4,'rgba(255,255,255,.14)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,s,s)});
+ const coneGeo=new T.CylinderGeometry(.06,1,1,24,1,true);coneGeo.translate(0,-.5,0);
+ const cM=()=>new T.ShaderMaterial({uniforms:{c:{value:new T.Color()},o:{value:.2}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,toneMapped:false,
+  vertexShader:'varying vec3 vN,vV;varying float vH;void main(){vH=-position.y;vec4 p=modelViewMatrix*vec4(position,1.);vN=normalMatrix*vec3(normal.x,0.,normal.z);vV=-p.xyz;gl_Position=projectionMatrix*p;}',
+  fragmentShader:'varying vec3 vN,vV;varying float vH;uniform vec3 c;uniform float o;void main(){float e=abs(dot(normalize(vN),normalize(vV)));e=clamp(e,0.,1.);float a=e*e*pow(clamp(1.-vH,0.,1.),1.4)*o*smoothstep(.5,3.,length(vV));gl_FragColor=vec4(c*a,1.);}'});
+ function mkFx(){const cone=new T.Mesh(coneGeo,cM());const halo=new T.Sprite(new T.SpriteMaterial({map:glowTex,transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false}));cone.renderOrder=halo.renderOrder=6;cone.userData.noPost=halo.userData.noPost=1;grp.add(cone,halo);return{cone,halo,seen:1}}
+ function put(f,x,y,z,len,rad,col,op,hs){f.cone.position.set(x,y,z);f.cone.scale.set(rad,len,rad);f.cone.material.uniforms.c.value.setHex(col);f.cone.material.uniforms.o.value=op;f.halo.position.set(x,y,z);f.halo.scale.set(hs,hs,1);f.halo.material.color.setHex(col)}
+ const vis=(f,v)=>{f.cone.visible=f.halo.visible=v};
+ const dk=new T.MeshStandardMaterial({color:0x1c1e20,roughness:.8,metalness:.4}),bulb=c=>new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(1.6),fog:false});
+ const box=(w,h,d,m,x,y,z)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.userData.noPost=1;o.castShadow=false;grp.add(o);return o};
+ // 给原来“只有光、没有灯”的位置补上灯具，不让光悬空
+ function fixture(id,x,y,z,c){box(.5,.06,.5,bulb(c),x,y-.06,z);box(.62,.12,.62,dk,x,y+.03,z);
+  if(id==='plaza'){if(Math.abs(x)+Math.abs(z)<1)box(.12,.8,.12,dk,x,y-.45,z);else for(const k of[-.22,.22])box(.03,2,.03,dk,x+k,y+1,z)}
+  else if(id==='docks'){box(.22,y,.22,dk,x,y/2,z+.5);box(.12,.12,.7,dk,x,y+.12,z+.25)}
+  else if(id==='gas')box(.06,.6,.06,dk,x,y+.35,z)}
+ function clear(){for(const [,e] of eyes)e.g.parent&&e.g.parent.remove(e.g);eyes.clear();for(const p of pls)p.l.intensity=p.i0;pls.length=0;lamps.clear();while(grp.children.length)grp.remove(grp.children[0]);scene.remove(grp)}
+ function build(L){scene.add(grp);const id=MAP.id;
+  for(const o of MAPOBJ){if(o.isMesh&&o.geometry.type==='PlaneGeometry'&&Math.abs(o.rotation.x+Math.PI/2)<.01&&o.geometry.parameters.width>=20)wetGround(o.material);
+   if(!o.isPointLight||id==='highland')continue;const p=o.position;pls.push({l:o,i0:o.intensity,i:o.intensity*(L.lamp||1)});if(id==='subway'||(id==='docks'&&!p.x))continue;
+   const f=mkFx(),c=id==='shelter'?0xffd8a0:o.color.getHex();if(id==='shelter')o.color.setHex(c);fixture(id,p.x,p.y,p.z,c);put(f,p.x,p.y-.05,p.z,p.y,p.y*.62,c,.5,1.9);f.st=1;lamps.set('p'+lamps.size,f)}
+  if(id==='subway'&&MAP.lamps)for(const q of MAP.lamps)if(q.m){const f=mkFx(),p=q.m.position;put(f,p.x,p.y,p.z,6,2.4,0xcfe8dc,.2,2.2);f.src=q.m;lamps.set('s'+lamps.size,f)}}
+ function eye(z){let e=eyes.get(z.id);if(e)return e;const m=new T.SpriteMaterial({map:glowTex,color:0xff2a14,transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false});
+  const g=new T.Group();for(const k of[-.045,.045]){const a=new T.Sprite(m);a.scale.set(.17,.17,1);a.position.x=k;a.userData.noPost=1;g.add(a)}scene.add(g);e={g,m,seen:0,b:null};z.c.root.traverse(o=>{if(!e.b&&o.isBone&&/head$/i.test(o.name))e.b=o});eyes.set(z.id,e);return e}
+ const hv=new T.Vector3(),hq=new T.Quaternion(),fw=new T.Vector3();
+ function frame(t){const L=LK(),key=L&&MAP.id;if(L!==off0||cur!==key){if(off0!==null||L){clear()}if(cur!==undefined&&(L?1:0)!==(off0?1:0)&&GFX&&MAP)GFX.env();off0=L;cur=key;if(L)build(L)}if(!L)return;
+  for(const p of pls)p.l.intensity=(MAP.id==='subway'&&p.l.intensity<p.i0*.5)?p.l.intensity:p.i;
+  for(const f of lamps.values()){if(f.st)continue;if(f.src){vis(f,f.src.visible&&(!f.src.material.color||f.src.material.color.r>.3));continue}f.seen=0}
+  for(const S of ST){if(S.k!==10||S.dead)continue;let f=lamps.get(S.id);if(!f)lamps.set(S.id,f=mkFx());const h=LKH[S.ex]*.9,big=S.ex>=6,on=S.ex!==5||Math.sin(t*6+S.id)>0;put(f,S.x,S.y+h,S.z,h,h*.7,LKC[S.ex]||0xffe0b0,.42,big?2.6:1.7);vis(f,on&&!(S.id%7===3&&Math.sin(t*23+S.id)>.86));f.seen=1}
+  for(const f of lamps.values())if(!f.st&&!f.src&&!f.seen)vis(f,false);
+  if(!MAP.env.night&&!MAP.env.dark)return;
+  for(const e of eyes.values())e.seen=0;
+  for(const z of G.zs){if(!z||!z.c||!z.c.wrap||z.type==='mutant')continue;const e=eye(z);e.seen=1;if(!e.b||z.dead){e.g.visible=false;continue}
+   e.b.getWorldPosition(hv);z.c.wrap.getWorldQuaternion(hq);fw.set(0,0,1).applyQuaternion(hq);const d=hv.distanceTo(camera.position);e.g.position.copy(hv).addScaledVector(fw,.15);e.g.position.y+=.09;e.g.quaternion.copy(hq);
+   const face=fw.dot(camera.position)-fw.dot(hv);e.g.visible=d>6&&face>0;e.m.opacity=Math.min(1,(d-6)/8)}
+  for(const [k,e] of eyes)if(!e.seen){scene.remove(e.g);eyes.delete(k)}}
+ return{frame}})();
+let FPSC={n:0,t:0,last:0};function loop(now){requestAnimationFrame(loop);if(now&&FPSC.last&&now-FPSC.last<1000/62)return;FPSC.last=now||performance.now();let dt=clock.getDelta();dt=Math.min(dt,.05);try{HLX.frame(performance.now()/1000)}catch(e){if(!window._hlxE){window._hlxE=1;console.warn('hlx',e)}}
  FPSC.n++;FPSC.t+=dt;if(FPSC.t>=.5){const f=Math.round(FPSC.n/FPSC.t);FPSC.n=0;FPSC.t=0;const e=$('fpsT');if(e)e.textContent=f+(LANG==='en'?' FPS':' 帧')}
  if(G.state==='play'){if(!(G.paused&&!NET.on)&&!G.hostPause)update(dt);netTick(dt)}
  else if(G.state==='menu'||G.state==='lobby'){if(menuFrame(dt)){return}const t=performance.now()/1000;camera.position.set(Math.sin(t*.08)*22,7+Math.sin(t*.2),Math.cos(t*.08)*22);camera.lookAt(0,1.5,0);fxUpdate(dt);for(const c of menuZ)updChar(c,dt)}
