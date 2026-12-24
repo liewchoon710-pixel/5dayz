@@ -804,7 +804,7 @@ function explGone(id){const e=EXPL[id];if(!e)return;e.dead=true;if(e.m){e.m.visi
 // 多层地图的导航：目标在上/下层时先走到楼梯口
 function navWP(p,y,tg,ty){const Ls=MAP.links;if(!Ls)return null;const D=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
  // 刚爬上平台：先走到出口，再直接追人
- if(Math.abs(ty-y)<.35){for(const L of Ls){if(L.m&&Math.abs(y-L.b.y)<.5&&D(L.m,p)<4.5&&D(L.b,p)>1.2)return L.b}return null}
+ if(Math.abs(ty-y)<.35){for(const L of Ls){if(L.m&&Math.abs(y-L.b.y)<.5&&(MAP.wg?D(L.m,p)<1.2&&((p.x-L.m.x)*(L.b.x-L.m.x)+(p.z-L.m.z)*(L.b.z-L.m.z))/(D(L.m,L.b)||1)<.35:D(L.m,p)<4.5&&D(L.b,p)>1.2))return L.b}return null}
  const up=ty>y;let best=null,bd=1e9;for(const L of Ls){if(up?(y<L.a.y-.3||y>L.b.y-.3||ty<L.b.y-.5):(y>L.b.y+.3||y<L.a.y+.3||ty>L.a.y+.5))continue;const d=up?D(L.a,p)+D(L.b,tg):D(L.b,p)+D(L.a,tg);if(d<bd){bd=d;best=L}}
  if(!best)return null;const L=best,m=L.m||L.b;
  const ux=m.x-L.a.x,uz=m.z-L.a.z,ul=Math.hypot(ux,uz)||1,px=p.x-L.a.x,pz=p.z-L.a.z;const along=(px*ux+pz*uz)/ul,lat=Math.abs(px*uz-pz*ux)/ul,inLane=lat<Math.max(.35,(L.w||2)/2-.6);
@@ -928,7 +928,7 @@ const MAPS={
     for(const [x,z,w,d] of[[9.9,-10.3,.95,.95],[-3.9,-10.25,.95,.95],[9.6,-5.9,.8,.8],[10.8,9.2,1.35,.95],[-8.5,9.3,1.55,.95],[-11.1,-10.1,1,1],[-11.1,-.5,.95,.95],[-11.1,8.9,1,1],[3.2,-10.25,.95,.95],[1.6,9.1,.95,.95]]){mbox(x,z,w,d,H,sm,{uv:3});mbox(x,z,w+.45,d+.45,.28,pm,{uv:3,nocol:true});mbox(x,z,w+.3,d+.3,.3,pm,{y0:H-.3,uv:3,nocol:true})}
     for(const [x0,x1,z0,z1,h] of[[-.72,.38,3.82,4.92,1.75],[-7.48,-6.72,-4.18,1.38,1.95],[-1.06,1.0,-3.85,-.4,3.1],[6.6,8.98,3.72,5.48,1.3]]){mbox((x0+x1)/2,(z0+z1)/2,x1-x0,z1-z0,h,sm,{uv:3});mbox((x0+x1)/2,(z0+z1)/2,x1-x0+.24,z1-z0+.24,.22,pm,{uv:3,nocol:true})}}
    for(const [x,w,h] of[[8.5,2.55,.67],[10.13,.72,.34]])mbox(x,-3.05,w,2.1,h,mat(concTex(),{color:0x7d6f5b}),{uv:3,nocol:true});
-   MAP.mallOn=null;MAP.vox=null;MAP.schOn=null;MAP.xs={};mallAttach();schoolAttach();for(const r of SCHCOL)addCol(r[0],r[1],r[2],r[3],r[4],{y0:r[5]});
+   MAP.mallOn=null;MAP.vox=null;MAP.wg=null;MAP.schOn=null;MAP.xs={};mallAttach();schoolAttach();for(const r of SCHCOL)addCol(r[0],r[1],r[2],r[3],r[4],{y0:r[5]});
    addCol(24-.7,-19-1.6,24+.7,-19+1.6,2.5);addCol(-24-.7,19-1.6,-24+.7,19+1.6,2.5);
    for(const [x,z,w,d,h] of[[10,-54,26,8,30],[38,-52,22,8,18],[-54,14,8,30,24],[54,8,8,28,20],[-30,52,30,8,16],[10,54,26,8,26],[40,52,14,8,34]])mbox(x,z,w,d,h,M(h>24?'glass':'brick'),{uv:9})},
   slots:{mg:[[6,4.6,0,-1,6.25],[6,-5.3,0,1,6.25],[-11.5,-2,-1,0,6.25],[11.8,7,1,0,6.25],[-11.5,0,-1,0,10.9],[16,0,1,0],[-16,10,-1,0],[0,-16,0,-1]],
@@ -1061,7 +1061,33 @@ function wallDetail(m0){const tx=TEX.wall_conc;if(!tx||!m0||!m0.isMeshStandardMa
  m.onBeforeCompile=(sh,r)=>{prev&&prev.call(m,sh,r);sh.uniforms.uDt={value:tx};sh.uniforms.uDp={value:HFU.p};sh.fragmentShader='uniform sampler2D uDt;uniform vec4 uDp;vec3 wdT(vec2 u){return texture2D(uDt,u).rgb/max(texture2D(uDt,u,9.).rgb,vec3(.04));}\n'+
   sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n#ifdef USE_FOG\nif(uDp.y>.5){vec3 wn=abs(inverseTransformDirection(normalize(vNormal),viewMatrix));wn=pow(wn,vec3(4.));wn/=wn.x+wn.y+wn.z;vec3 q=vFP;vec3 a=wdT(q.zy*.5)*wn.x+wdT(q.xz*.5)*wn.y+wdT(q.xy*.5)*wn.z;vec3 b=wdT(q.zy*1.7+.3)*wn.x+wdT(q.xz*1.7+.3)*wn.y+wdT(q.xy*1.7+.3)*wn.z;float dl=dot(a,vec3(.333))*mix(1.,dot(b,vec3(.333)),.6);diffuseColor.rgb*=clamp(pow(dl,1.5),.3,1.7);}\n#endif')};return m}
 function mallAttach(){shelterAttach();if(!MAP||MAP.id!=='mall'||MAP.mallOn||!PROPS.eb_shopping_mall)return;const o=PROPS.eb_shopping_mall.clone(true);o.scale.setScalar(1);o.position.set(0,0,0);o.updateMatrixWorld(true);
- const bb=new T.Box3().setFromObject(o),ct=bb.getCenter(new T.Vector3());o.scale.setScalar(1.4);o.position.set(-ct.x*1.4,-bb.min.y*1.4,-ct.z*1.4);o.traverse(m=>{if(m.isMesh){m.castShadow=false;m.receiveShadow=true}});o.userData.env2=1;o.traverse(m=>{if(m.isMesh)m.material=wallDetail(m.material)});scene.add(o);MAP.mallOn=o;try{MAP.vox=MAP.voxC||(MAP.voxC=voxBuild(o))}catch(e){MAP.vox=null}mallExtras()}
+ const bb=new T.Box3().setFromObject(o),ct=bb.getCenter(new T.Vector3());o.scale.setScalar(1.4);o.position.set(-ct.x*1.4,-bb.min.y*1.4,-ct.z*1.4);o.traverse(m=>{if(m.isMesh){m.castShadow=false;m.receiveShadow=true}});o.userData.env2=1;o.traverse(m=>{if(m.isMesh)m.material=wallDetail(m.material)});scene.add(o);MAP.mallOn=o;try{MAP.vox=MAP.voxC||(MAP.voxC=voxBuild(o))}catch(e){MAP.vox=null}try{mallWalls()}catch(e){console.warn('mallWalls',e)}mallExtras()}
+// 楼上的墙：从体素里找出每层半身高以上都有东西的格子，合并成长条做碰撞（人和丧尸都挡；子弹本来就由体素挡）
+// 扶梯通道和扶梯口留空，不然上不去
+const MWF=[6.25,10.9,15.7];
+function mallWalls(){const V=MAP.vox;if(!V||MAP.wg)return;const nx=V.nx,nz=V.nz,C=V.C,x0=V.bb.min.x,z0=V.bb.min.z,v=new T.Vector3();
+ const lane=(x,z,f)=>(f<7&&x>-1.7&&x<11&&z>-4.1&&z<-2)||(f<7&&x>0&&x<.4&&z>3.4&&z<5.2)||(f<12&&x>.3&&x<2.35&&z>-2.8&&z<4.6)||(f>7&&f<12&&x>-1.7&&x<2.35&&z>2.9&&z<4.7);
+ const at=(i,y,k)=>{const j=Math.floor((y-V.bb.min.y)/C);return j>=0&&j<V.ny&&V.g[(j*nz+k)*nx+i]};
+ const F=MWF.map(f=>{const w=new Uint8Array(nx*nz),fl=new Uint8Array(nx*nz),st=new Uint8Array(nx*nz);
+  for(let k=0;k<nz;k++)for(let i=0;i<nx;i++){const x=x0+(i+.5)*C,z=z0+(k+.5)*C;let n=0;for(const h of[.75,1.05,1.35,1.65])if(at(i,f+h,k))n++;if(n>=3&&!lane(x,z,f))w[k*nx+i]=1;v.set(x,f,z);if(Math.abs(groundH(v,.28,f)-f)<.05){fl[k*nx+i]=1;if(Math.abs(groundH(v,.02,f)-f)<.05)st[k*nx+i]=1}}return{f,w,fl,st}});
+ for(const q of F){const u=q.w.slice();for(let k=0;k<nz;k++)for(let i=0;i<nx;i++){if(!u[k*nx+i])continue;let a=i,b=k;while(a+1<nx&&u[k*nx+a+1])a++;while(b+1<nz&&u[(b+1)*nx+i])b++;
+   if(a-i>=b-k){let e=k;grow:while(e+1<nz){for(let t=i;t<=a;t++)if(!u[(e+1)*nx+t])break grow;e++}b=e}else{let e=i;grow2:while(e+1<nx){for(let t=k;t<=b;t++)if(!u[t*nx+e+1])break grow2;e++}a=e}
+   for(let t=k;t<=b;t++)for(let r=i;r<=a;r++)u[t*nx+r]=0;const M0=MPF;MPF=true;addCol(x0+i*C,z0+k*C,x0+(a+1)*C,z0+(b+1)*C,q.f+2.6,{y0:q.f+.1,r:0});MPF=M0;COL[COL.length-1].wl=1}
+  // 寻路格：离墙一格内不走
+  const ok=q.ok=new Uint8Array(nx*nz);for(let k=1;k<nz-1;k++)for(let i=1;i<nx-1;i++){let g=q.fl[k*nx+i];for(let b=-1;b<2&&g;b++)for(let a=-1;a<2;a++)if(q.w[(k+b)*nx+i+a]){g=0;break}ok[k*nx+i]=g}
+  q.D=new Int16Array(nx*nz);q.tk=-1}
+ MAP.wg={F,nx,nz,C,x0,z0}}
+// 同一层楼里绕墙走：从目标往外扩散距离，丧尸沿着距离变小的方向走；中间没有墙就直走
+function mallWP(p,y,tx,tz){const W=MAP.wg,q=W.F.find(f=>Math.abs(f.f-y)<.4);if(!q)return null;const{nx,nz,C,x0,z0}=W;const ix=x=>Math.floor((x-x0)/C),iz=z=>Math.floor((z-z0)/C);
+ {const i=ix(tx),k=iz(tz);if(i<0||k<0||i>=nx||k>=nz||!q.fl[k*nx+i])return null}
+ const near=(i,k)=>{for(let r=0;r<4;r++)for(let b=-r;b<=r;b++)for(let a=-r;a<=r;a++){if(Math.max(Math.abs(a),Math.abs(b))!==r)continue;const e=i+a,h=k+b;if(e>0&&h>0&&e<nx-1&&h<nz-1&&q.ok[h*nx+e])return h*nx+e}return -1};
+ const clear=(ax,az,bx,bz)=>{const n=Math.ceil(Math.hypot(bx-ax,bz-az)/(C*.5));for(let t=1;t<n;t++){const i=ix(ax+(bx-ax)*t/n),k=iz(az+(bz-az)*t/n);if(i<0||k<0||i>=nx||k>=nz||q.w[k*nx+i]||!q.fl[k*nx+i])return false}return true};
+ const safe=(ax,az,bx,bz)=>{if(!clear(ax,az,bx,bz))return false;const n=Math.ceil(Math.hypot(bx-ax,bz-az)/(C*.5));for(let t=1;t<=n;t++)if(!q.st[iz(az+(bz-az)*t/n)*nx+ix(ax+(bx-ax)*t/n)])return false;return true};
+ if(clear(p.x,p.z,tx,tz)&&(()=>{const l=Math.hypot(tx-p.x,tz-p.z)||1,ox=-(tz-p.z)/l*.33,oz=(tx-p.x)/l*.33;return clear(p.x+ox,p.z+oz,tx+ox,tz+oz)&&clear(p.x-ox,p.z-oz,tx-ox,tz-oz)})())return null;
+ const tk=near(ix(tx),iz(tz));let c=near(ix(p.x),iz(p.z));if(tk<0||c<0)return null;
+ if(q.tk!==tk){q.tk=tk;q.D.fill(-1);const Q=[[tk]];q.D[tk]=0;for(let h=0;h<Q.length;h++)for(const e of Q[h]||[]){if(q.D[e]!==h)continue;for(const d of[1,-1,nx,-nx]){const g=e+d;if(!q.ok[g])continue;const n=h+(q.st[g]?1:4);if(q.D[g]<0||n<q.D[g]){q.D[g]=n;(Q[n]||(Q[n]=[])).push(g)}}}}
+ if(q.D[c]<0)return null;const c0=c;let best=c;for(let s=0;s<14;s++){let b=c;for(const d of[1,-1,nx,-nx,nx+1,nx-1,1-nx,-1-nx]){const g=c+d;if(q.ok[g]&&q.D[g]>=0&&q.D[g]<q.D[b]&&(Math.abs(d)===1||Math.abs(d)===nx||(q.ok[c+(Math.abs(d+nx)<2?-nx:nx)]&&q.ok[c+d-(Math.abs(d+nx)<2?-nx:nx)])))b=g}if(b===c)break;c=b;const cx=x0+(c%nx+.5)*C,cz=z0+((c/nx|0)+.5)*C;if(s<2||safe(p.x,p.z,cx,cz))best=c;else break}
+ return best===c0?null:{x:x0+(best%nx+.5)*C,z:z0+((best/nx|0)+.5)*C}}
 // 商场大门（东侧开口）和停车场旁的巴士站
 function mallExtras(){if(!MAP||MAP.id!=='mall')return;const put=(k,x,z,ry)=>{MAP.xs=MAP.xs||{};const id=k+x;if(!PROPS[k]||MAP.xs[id])return;const o=PROPS[k].clone(true);o.position.set(0,0,0);o.rotation.set(0,0,0);o.scale.setScalar(1);o.updateMatrixWorld(true);const bb=new T.Box3().setFromObject(o),ct=bb.getCenter(new T.Vector3());
  const g=new T.Group();o.position.set(-ct.x,-bb.min.y,-ct.z);g.add(o);g.position.set(x,0,z);g.rotation.y=ry;g.traverse(m=>{if(m.isMesh){m.castShadow=false;m.receiveShadow=true}});g.userData.env2=1;scene.add(g);MAP.xs[id]=g};
@@ -3028,7 +3054,7 @@ function hostSim(dt){
 function zPerch(z){const sp=z.t&&z.t.sp;if(!(['spitter','thrower','pouncer','screamer','grabber'].includes(sp)||z.type==='boss')||Math.random()>(z.type==='boss'?.35:.55))return;
  const C=COL.filter(c=>c.p&&c.z&&c.b.max.y>=3&&c.b.max.y<=26&&(c.b.max.x-c.b.min.x)>1.2&&(c.b.max.z-c.b.min.z)>1.2&&Math.hypot((c.b.min.x+c.b.max.x)/2-P.pos.x,(c.b.min.z+c.b.max.z)/2-P.pos.z)<34);
  if(!C.length)return;const c=C[Math.random()*C.length|0],b=c.b;z.perch={x:b.min.x+(b.max.x-b.min.x)*(.3+Math.random()*.4),z:b.min.z+(b.max.z-b.min.z)*(.3+Math.random()*.4),y:b.max.y}}
-function climbBox(p,r,y,maxUp,ty){let best=null;for(const c of COL){if(!c.p||!c.z)continue;const b=c.b,h=b.max.y;if(h<=y+.5||h>y+maxUp)continue;
+function climbBox(p,r,y,maxUp,ty){let best=null;for(const c of COL){if(!c.p||!c.z||c.wl)continue;const b=c.b,h=b.max.y;if(h<=y+.5||h>y+maxUp)continue;
  if(p.x+r+.2>b.min.x&&p.x-r-.2<b.max.x&&p.z+r+.2>b.min.z&&p.z-r-.2<b.max.z){const L=obL(c.o,p.x,p.z);if(Math.abs(L.x)<c.o.hx+r+.25&&Math.abs(L.z)<c.o.hz+r+.25&&(!best||(ty!=null?Math.abs(h-ty)<Math.abs(best.o.h-ty):h>best.o.h)))best=c}}return best}
 function updZ(z,dt){const c=z.c,p=c.wrap.position;
  if(z.dead){z.deadT+=dt;if(z.y>0){z.vy-=20*dt;z.y=Math.max(0,z.y+z.vy*dt)}p.y=z.y-(z.deadT>3?(z.deadT-3)*.35:0);z.st=4;updChar(c,dt);return}
@@ -3046,7 +3072,8 @@ function updZ(z,dt){const c=z.c,p=c.wrap.position;
  if(!spec&&!z.wind&&!z.charge&&!z.leap&&!z.hold&&!z.fuse&&!(z.daze>0)){
   let tx=tg?tg.pos.x:0,tz=tg?tg.pos.z:0;
   if(MAP.nav&&tg){const w=MAP.nav(p,tg.pos);if(w){tx=w.x;tz=w.z}}
-  if(MAP.links&&tg){const w=navWP(p,z.y,tg.pos,tY);if(w){tx=w.x;tz=w.z}}
+  let onL=false;if(MAP.links&&tg){const w=navWP(p,z.y,tg.pos,tY);if(w){tx=w.x;tz=w.z;onL=MAP.links.some(L=>L.m===w||(L.a===w&&tY<z.y-.35))}}
+  if(MAP.wg&&z.y>5&&tg&&!onL){const w=mallWP(p,z.y,tx,tz);if(w){tx=w.x;tz=w.z}}
   if(z.perch&&!z.perchOn){tx=z.perch.x;tz=z.perch.z;if(z.y>=z.perch.y-.3&&Math.hypot(p.x-z.perch.x,p.z-z.perch.z)<2.5){z.perchOn=1;z.perchW=0}}
   else if(z.perchOn&&!z.perchGo){z.perchW+=dt;if(td<15||z.perchW>28||(z.hp<z.max))z.perchGo=1;else{tx=p.x;tz=p.z;if(tg)z.face=Math.atan2(tg.pos.x-p.x,tg.pos.z-p.z)}}
   if(MAP.id!=='cross'){}else if(Math.abs(p.x)>BAR+.4&&Math.abs(p.z)<SW+1){tx=Math.sign(p.x)*(BAR-1);tz=0;if(Math.abs(p.z)>1.4)tx=Math.sign(p.x)*(BAR+1.4)}
@@ -3176,7 +3203,7 @@ function hostTakeover(){NET.host=true;NET.lagShown=0;NET.lastH=performance.now()
  if(NET.opt&&NET.opt.pub){mmSetPub(true)}
  hudDirty=true;popTxt('房主已离开，你接手成为新房主');say&&say('你成为新房主')}
 // 联机版本检查：版本不一样时天气、女鬼、怪物种类都会对不上，所以旧版本的一方自动刷新到最新版再进房
-const GVER='v191';function verN(v){return parseInt(String(v||'').replace(/\D/g,''))||0}
+const GVER='v192';function verN(v){return parseInt(String(v||'').replace(/\D/g,''))||0}
 function verMismatch(v){if(G.verMsg)return;G.verMsg=1;const newer=verN(v)>verN(GVER);
  if(newer){menuMsg('房主的游戏是新版本，正在为你更新……');lbMsg&&lbMsg('房主的游戏是新版本，正在为你更新……');const room=NET.room;setTimeout(async()=>{try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.href=location.pathname+'?room='+room+'&up='+Date.now()},1200)}
  else{lbMsg&&lbMsg('房主的游戏版本较旧（'+v+'），请房主刷新游戏后再开始');G.verMsg=0}}
