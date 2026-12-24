@@ -741,7 +741,7 @@ function fireUpd(F,dt){const s=F.s;for(const q of F.fl){q.t+=dt/q.L;if(q.t>=1){q
  for(const e of F.em){e.t+=dt;if(e.t>e.L){e.t=0;e.vx=rand(-.4,.4);e.vz=rand(-.4,.4);e.vy=rand(1.6,2.8)}const k=e.t;e.sp.position.set(e.vx*k+Math.sin(k*5)*.1,.3*s+e.vy*k-.4*k*k,e.vz*k);e.sp.material.opacity=1-k/e.L}
  for(const m of F.sm){m.t+=dt;if(m.t>m.L)m.t-=m.L;const k=m.t/m.L;m.sp.position.set(Math.sin(k*3)*.3,(1.3+k*4.5)*s,k*.6);const w=(.8+k*2.6)*s;m.sp.scale.set(w,w,1);m.sp.material.opacity=Math.min(1,k*5)*(1-k)*.8;m.sp.material.rotation=k*1.5}}
 /* ---------- 积水：桥下淹过车轮的透明积水，走动/射击/爆炸都会起涟漪和水花 ---------- */
-const WATER={rects:[],y:.38,ms:[],rip:[],drp:[],ri:0,di:0,nT:null,st:{}};
+const WATER={uW:{value:new T.Vector4()},uPl:{value:new T.Vector4()},uSky:{value:new T.Color()},rects:[],y:.38,ms:[],rip:[],drp:[],ri:0,di:0,nT:null,st:{}};
 function waterTex(){if(WATER.nT)return WATER.nT;const S=256,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d'),H=new Float32Array(S*S);
  for(let o=0;o<4;o++){const f=4<<o,a=1/(o+1);const r=[];for(let i=0;i<f*f;i++)r.push(Math.random());for(let y=0;y<S;y++)for(let x=0;x<S;x++){const gx=x/S*f,gy=y/S*f,ix=gx|0,iy=gy|0,fx=gx-ix,fy=gy-iy,q=(i,j)=>r[((iy+j)%f)*f+(ix+i)%f];const sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);H[y*S+x]+=a*((q(0,0)*(1-sx)+q(1,0)*sx)*(1-sy)+(q(0,1)*(1-sx)+q(1,1)*sx)*sy)}}
  const im=g.createImageData(S,S);for(let y=0;y<S;y++)for(let x=0;x<S;x++){const dx=(H[y*S+(x+1)%S]-H[y*S+(x+S-1)%S])*3,dy=(H[((y+1)%S)*S+x]-H[((y+S-1)%S)*S+x])*3,l=1/Math.hypot(dx,dy,1),i=(y*S+x)*4;im.data[i]=(-dx*l*.5+.5)*255;im.data[i+1]=(dy*l*.5+.5)*255;im.data[i+2]=(l*.5+.5)*255;im.data[i+3]=255}
@@ -751,13 +751,33 @@ function edgeFade(w,d){const c=document.createElement('canvas');c.width=c.height
 function addWater(x0,x1,z0,z1,y){WATER.y=y||.38;const w=x1-x0,d=z1-z0;const n=waterTex().clone();n.needsUpdate=true;n.repeat.set(w/6,d/6);
  const m=new T.MeshStandardMaterial({color:0x10191c,transparent:true,opacity:.72,roughness:.06,metalness:.05,envMapIntensity:.85,normalMap:n,normalScale:new T.Vector2(.35,.35),depthWrite:false});
  // 岸边用噪声慢慢淡出（不再是一条直线）；正看透明、斜看反光；中间深、岸边浅
- m.onBeforeCompile=sh=>{sh.uniforms.uR={value:new T.Vector4(x0,x1,z0,z1)};sh.fragmentShader='uniform vec4 uR;float wH(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}float wN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wH(i),wH(i+vec2(1.,0.)),f.x),mix(wH(i+vec2(0.,1.)),wH(i+vec2(1.,1.)),f.x),f.y);}\n'+
-  sh.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=.17;reflectedLight.directSpecular*=.5;')
-  .replace('#include <dithering_fragment>','#include <dithering_fragment>\n#ifdef USE_FOG\nfloat wE=min(min(vFP.x-uR.x,uR.y-vFP.x),min(vFP.z-uR.z,uR.w-vFP.z));wE-=(wN(vFP.xz*.45)*.6+wN(vFP.xz*1.6)*.3+wN(vFP.xz*5.)*.1)*3.2;float wD=smoothstep(-.1,2.6,wE);float wF=pow(1.-clamp(abs(dot(normalize(vNormal),normalize(vViewPosition))),0.,1.),3.);gl_FragColor.a=smoothstep(-.1,.9,wE)*mix(mix(.25,.55,wD),.74,wF);\n#endif')};m.customProgramCacheKey=()=>'water2';
+ // 会动的水面：两层波浪 + 天空反光 + 雨点圈 + 腿边水圈 + 岸边水线；正看见底、斜看反光
+ m.onBeforeCompile=sh=>{sh.uniforms.uR={value:new T.Vector4(x0,x1,z0,z1)};sh.uniforms.uW=WATER.uW;sh.uniforms.uPl=WATER.uPl;sh.uniforms.uSky=WATER.uSky;
+  sh.fragmentShader=`uniform vec4 uR,uW,uPl;uniform vec3 uSky;float wH(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float wN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wH(i),wH(i+vec2(1.,0.)),f.x),mix(wH(i+vec2(0.,1.)),wH(i+vec2(1.,1.)),f.x),f.y);}
+float wRing(vec2 p,float t){vec2 c=floor(p);float s=0.;for(int a=0;a<2;a++){vec2 k=c+float(a)*17.;float ph=wH(k)+t*.9+float(a)*.5;float n=floor(ph),u=fract(ph);vec2 o=.3+.4*vec2(wH(k+n),wH(k.yx+n*1.7));float d=length(fract(p)-o);s+=sin(clamp((d-u*.32)*48.,-3.1416,3.1416))*(1.-u)*(1.-u)*step(.02,u);}return s;}
+float wHt(vec2 p,float t){float a=wN(p*vec2(.55,.8)+t*vec2(.32,.2)),b=wN(p*vec2(1.7,1.35)-t*vec2(.42,-.3)),c=wN(p*4.3+t*vec2(-.6,.7));float h=a*.20+b*.16+c*.10;
+ vec2 q=p-uPl.xy;float d=length(q);h+=sin(d*11.-t*7.)*exp(-d*.95)*uPl.z;return h;}
+`+sh.fragmentShader.replace('#include <output_fragment>',`#include <output_fragment>
+#ifdef USE_FOG
+{vec2 wp=vFP.xz;float t=uW.x;vec3 vd=cameraPosition-vFP;float ds=length(vd);vd/=ds;float fa=1./(1.+ds*.05);
+float e0=.05+ds*.006;float h0=wHt(wp,t),hx=wHt(wp+vec2(e0,0.),t),hz=wHt(wp+vec2(0.,e0),t);vec2 g=vec2(hx-h0,hz-h0)/e0;
+if(uW.y>.01&&ds<24.){float r0=wRing(wp*1.5,t);g+=vec2(dFdx(r0)*.0+r0,r0*.7)*.22*uW.y*(1.-ds/24.);}
+vec3 n=normalize(vec3(-g.x*.42*(.35+.65*fa),1.,-g.y*.42*(.35+.65*fa)));
+float nv=clamp(dot(n,vd),0.,1.);float fr=.035+.965*pow(1.-nv,4.);vec3 r=reflect(-vd,n);
+float up=clamp(r.y,0.,1.);vec3 rc=uSky*(mix(.5,.17,smoothstep(0.,.5,up))+.1*smoothstep(.4,.8,wN(r.xz*3.+4.)));
+vec3 L=normalize(vec3(uW.z,.5,uW.w));float gl=pow(clamp(dot(r,L),0.,1.),160.)*.9;
+float eg=min(min(wp.x-uR.x,uR.y-wp.x),min(wp.y-uR.z,uR.w-wp.y))-(wN(wp*.45)*.6+wN(wp*1.6)*.3+wN(wp*5.)*.1)*3.2+(h0-.23)*.7;
+float dp=smoothstep(0.,2.6,eg);vec3 deep=mix(vec3(.036,.040,.034),vec3(.015,.023,.022),dp)*(.5+uSky.g*3.);
+float crest=smoothstep(.15,.6,length(g))*.05;float shore=smoothstep(.0,.10,eg)*(1.-smoothstep(.10,.34,eg));
+float pd=length(wp-uPl.xy);float leg=(1.-smoothstep(.0,.045,abs(pd-.34-.03*sin(t*4.))))*uPl.w;
+gl_FragColor.rgb=mix(deep,rc,clamp(fr+crest,0.,1.))+uSky*gl+uSky*(shore*.2+leg*.16);
+gl_FragColor.a=smoothstep(0.,.16,eg)*clamp(mix(.4,.62,dp)+fr*.6+gl+shore*.25+leg*.3,0.,.97);}
+#endif`)};m.customProgramCacheKey=()=>'water3';
  m.userData.su=1;const p=new T.Mesh(new T.PlaneGeometry(w,d),m);p.rotation.x=-Math.PI/2;p.position.set((x0+x1)/2,WATER.y,(z0+z1)/2);p.renderOrder=3;p.userData.noPost=1;scene.add(p);
  WATER.rects.push([x0,x1,z0,z1]);WATER.ms.push(m)}
 function inWater(x,z,pad=0){for(const r of WATER.rects)if(x>r[0]+pad&&x<r[1]-pad&&z>r[2]+pad&&z<r[3]-pad)return true;return false}
-function waterPool(){if(WATER.rip.length)return;const rg=new T.RingGeometry(.82,1,40);rg.rotateX(-Math.PI/2);
+function waterPool(){if(WATER.rip.length)return;const rg=new T.RingGeometry(.955,1,48);rg.rotateX(-Math.PI/2);
  for(let i=0;i<36;i++){const m=new T.Mesh(rg,new T.MeshBasicMaterial({color:0xcfe0e8,transparent:true,opacity:0,depthWrite:false}));m.visible=false;m.renderOrder=4;scene.add(m);WATER.rip.push({m,t:9,L:1,s:1})}
  for(let i=0;i<70;i++){const sp=new T.Sprite(new T.SpriteMaterial({map:TX_GLOW,color:0xdff0ff,transparent:true,depthWrite:false,opacity:0}));sp.visible=false;scene.add(sp);WATER.drp.push({sp,t:9,L:1,v:new T.Vector3()})}}
 function ripple(x,z,s=1,L=1.1){if(!WATER.rects.length)return;waterPool();const r=WATER.rip[WATER.ri++%WATER.rip.length];r.m.position.set(x,WATER.y+.012,z);r.t=0;r.L=L*rand(.85,1.15);r.s=s;r.m.visible=true}
@@ -768,8 +788,9 @@ function waterSnd(v){try{if(!AC)return;const now=AC.currentTime;if(WATER.sT&&now
  const s=AC.createBufferSource();s.buffer=b;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=rand(900,1600);f.Q.value=.8;const g=AC.createGain();g.gain.value=.22*v;s.connect(f);f.connect(g);g.connect(MG||AC.destination);s.start()}catch(e){}}
 // 子弹/曳光穿过水面时（所有人的枪、炮台都会走这里）
 function waterShot(a,b){if(!WATER.rects.length)return;const y=WATER.y;if((a.y-y)*(b.y-y)>0)return;const k=(a.y-y)/(a.y-b.y);const x=a.x+(b.x-a.x)*k,z=a.z+(b.z-a.z)*k;if(!inWater(x,z))return;if((WATER.shT=(WATER.shT||0)+1)%2)splash(x,z,6,.55)}
-function waterFrame(dt){if(!WATER.rects.length)return;const t=performance.now()*.001;for(const m of WATER.ms){m.normalMap.offset.set(t*.018,t*.011);m.normalScale.set(.32+Math.sin(t*.7)*.05,.32)}
- for(const r of WATER.rip){if(r.t>r.L)continue;r.t+=dt;const k=r.t/r.L;const sc=r.s*(.15+k*1.6);r.m.scale.set(sc,1,sc);r.m.material.opacity=(1-k)*.55;if(r.t>r.L)r.m.visible=false}
+function waterFrame(dt){if(!WATER.rects.length)return;const t=performance.now()*.001;
+ {const w=WATER.uW.value;w.x=t%600;w.y=(MAP.env.rain||WX.rain>.3)?1:0;const d=sun.position,l=Math.hypot(d.x,d.z)||1;w.z=d.x/l;w.w=d.z/l;const on=!P.dead&&(P.y||0)<WATER.y&&inWater(P.pos.x,P.pos.z);const p=WATER.uPl.value,mv=Math.hypot(P.pos.x-p.x,P.pos.z-p.y)>.004;p.x=P.pos.x;p.y=P.pos.z;p.z+=((on?(mv?.045:.016):0)-p.z)*Math.min(1,dt*5);p.w=on?1:0;WATER.uSky.value.copy(scene.fog.color).multiplyScalar(1.5).addScalar(.012)}for(const m of WATER.ms){m.normalMap.offset.set(t*.018,t*.011);m.normalScale.set(.32+Math.sin(t*.7)*.05,.32)}
+ for(const r of WATER.rip){if(r.t>r.L)continue;r.t+=dt;const k=r.t/r.L;const sc=r.s*(.15+k*1.6);r.m.scale.set(sc,1,sc);r.m.material.opacity=(1-k)*(1-k)*.4;if(r.t>r.L)r.m.visible=false}
  for(const d of WATER.drp){if(d.t>d.L)continue;d.t+=dt;d.v.y-=9.8*dt;d.sp.position.addScaledVector(d.v,dt);d.sp.material.opacity=Math.min(1,(1-d.t/d.L)*1.4)*.9;if(d.t>d.L||d.sp.position.y<WATER.y){d.sp.visible=false;d.t=9}}
  // 走动的涟漪：玩家、其他玩家/机器人、丧尸
  const walk=(id,p,v,big)=>{if(!inWater(p.x,p.z)||p.y>WATER.y+.2)return;const sp=v?Math.hypot(v.x,v.z):0;const st=WATER.st[id]||(WATER.st[id]={t:0,x:p.x,z:p.z});
@@ -902,6 +923,11 @@ const MAPS={
    for(const r of MALLCOL.r)addCol(r[0],r[1],r[2],r[3],r[4],{y0:r[4]-.35});for(const r of MALLCOL.o)addCol(r[0],r[1],r[2],r[3],r[4]);
    iramp(10.6,0,.72,6.25,-3.95,-2.15,true);iramp(-2.0,6.25,3.8,10.9,.52,2.12,false);
    this.links=[{a:{x:11.6,z:-3.05,y:0},m:{x:.72,z:-3.05,y:6.25},b:{x:-.8,z:-3.05,y:6.25},w:1.8},{a:{x:1.32,z:-3.0,y:6.25},m:{x:1.32,z:3.8,y:10.9},b:{x:-.6,z:3.8,y:10.9},w:1.6}];
+   // 模型的柱子和墙底部没到地面：补上落地的柱脚、墙脚和承重柱（混凝土加固）
+   {const sm=mat(concTex(),{color:0xa38a68}),pm=mat(concTex(),{color:0x7d6f5b}),H=5.75;
+    for(const [x,z,w,d] of[[9.9,-10.3,.95,.95],[-3.9,-10.25,.95,.95],[9.6,-5.9,.8,.8],[10.8,9.2,1.35,.95],[-8.5,9.3,1.55,.95],[-11.1,-10.1,1,1],[-11.1,-.5,.95,.95],[-11.1,8.9,1,1],[3.2,-10.25,.95,.95],[1.6,9.1,.95,.95]]){mbox(x,z,w,d,H,sm,{uv:3});mbox(x,z,w+.45,d+.45,.28,pm,{uv:3,nocol:true});mbox(x,z,w+.3,d+.3,.3,pm,{y0:H-.3,uv:3,nocol:true})}
+    for(const [x0,x1,z0,z1,h] of[[-.72,.38,3.82,4.92,1.75],[-7.48,-6.72,-4.18,1.38,1.95],[-1.06,1.0,-3.85,-.4,3.1],[6.6,8.98,3.72,5.48,1.3]]){mbox((x0+x1)/2,(z0+z1)/2,x1-x0,z1-z0,h,sm,{uv:3});mbox((x0+x1)/2,(z0+z1)/2,x1-x0+.24,z1-z0+.24,.22,pm,{uv:3,nocol:true})}}
+   for(const [x,w,h] of[[8.5,2.55,.67],[10.13,.72,.34]])mbox(x,-3.05,w,2.1,h,mat(concTex(),{color:0x7d6f5b}),{uv:3,nocol:true});
    MAP.mallOn=null;MAP.vox=null;MAP.schOn=null;MAP.xs={};mallAttach();schoolAttach();for(const r of SCHCOL)addCol(r[0],r[1],r[2],r[3],r[4],{y0:r[5]});
    addCol(24-.7,-19-1.6,24+.7,-19+1.6,2.5);addCol(-24-.7,19-1.6,-24+.7,19+1.6,2.5);
    for(const [x,z,w,d,h] of[[10,-54,26,8,30],[38,-52,22,8,18],[-54,14,8,30,24],[54,8,8,28,20],[-30,52,30,8,16],[10,54,26,8,26],[40,52,14,8,34]])mbox(x,z,w,d,h,M(h>24?'glass':'brick'),{uv:9})},
@@ -3150,7 +3176,7 @@ function hostTakeover(){NET.host=true;NET.lagShown=0;NET.lastH=performance.now()
  if(NET.opt&&NET.opt.pub){mmSetPub(true)}
  hudDirty=true;popTxt('房主已离开，你接手成为新房主');say&&say('你成为新房主')}
 // 联机版本检查：版本不一样时天气、女鬼、怪物种类都会对不上，所以旧版本的一方自动刷新到最新版再进房
-const GVER='v190';function verN(v){return parseInt(String(v||'').replace(/\D/g,''))||0}
+const GVER='v191';function verN(v){return parseInt(String(v||'').replace(/\D/g,''))||0}
 function verMismatch(v){if(G.verMsg)return;G.verMsg=1;const newer=verN(v)>verN(GVER);
  if(newer){menuMsg('房主的游戏是新版本，正在为你更新……');lbMsg&&lbMsg('房主的游戏是新版本，正在为你更新……');const room=NET.room;setTimeout(async()=>{try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.href=location.pathname+'?room='+room+'&up='+Date.now()},1200)}
  else{lbMsg&&lbMsg('房主的游戏版本较旧（'+v+'），请房主刷新游戏后再开始');G.verMsg=0}}
